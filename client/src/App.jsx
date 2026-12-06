@@ -7,6 +7,7 @@ import GoogleLoginButton from "./components/auth/GoogleLoginButton";
 import ProfileSetup from "./components/auth/ProfileSetup";
 import ChatList from "./components/chat/ChatList";
 import ChatWindow from "./components/chat/ChatWindow";
+import Pingy from "./components/mascot/Pingy";
 
 export default function App() {
   const API_URL = import.meta.env.VITE_API_URL || "";
@@ -32,6 +33,7 @@ export default function App() {
   });
   const [showAuth, setShowAuth] = useState(false);
   const [showProfileEdit, setShowProfileEdit] = useState(false);
+  const [showPingy, setShowPingy] = useState(true);
 
   // Fetch users as soon as token is available
   useEffect(() => {
@@ -303,6 +305,7 @@ export default function App() {
         onRequireAuth={() => setShowAuth(true)}
         onEditProfile={() => setShowProfileEdit(true)}
         onLogout={handleLogout}
+        onShowPingy={showPingy ? null : () => setShowPingy(true)}
       />
 
       {/* MESSAGING WORKSPACE */}
@@ -312,6 +315,13 @@ export default function App() {
         users={users}
         onRequireAuth={() => setShowAuth(true)}
       />
+
+      {showPingy && (
+        <Pingy
+          name={user?.displayName?.split(" ")[0]}
+          onHide={() => setShowPingy(false)}
+        />
+      )}
 
       {/* AUTH POPUP MODAL */}
       {!user && showAuth && (
