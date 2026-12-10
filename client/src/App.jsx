@@ -116,6 +116,7 @@ function Shell({ onSignOut }) {
 
       {pingy && (
         <Pingy
+          className={chat ? "hidden md:block" : ""}
           name={me.displayName?.split(" ")[0]}
           onHide={() => {
             setPrefs({ pingy: false });
