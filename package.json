@@ -1,18 +1,18 @@
 {
-  "name": "Ping",
+  "name": "ping",
   "version": "1.0.0",
-  "description": "",
+  "description": "A real-time messenger",
   "main": "index.js",
   "scripts": {
-    "dev": "concurrently -n \"server,client\" -c \"cyan,magenta\" \"pnpm --filter server dev\" \"pnpm --filter client dev\"",
-    "dev:server": "pnpm --filter server dev",
-    "dev:client": "pnpm --filter client dev",
-    "build": "pnpm --filter client build",
-    "start": "pnpm --filter server start",
-    "test": "pnpm --filter server test"
+    "dev": "concurrently -n \"server,client\" -c \"cyan,magenta\" \"pnpm --filter ping-server dev\" \"pnpm --filter ping-client dev\"",
+    "dev:server": "pnpm --filter ping-server dev",
+    "dev:client": "pnpm --filter ping-client dev",
+    "build": "pnpm --filter ping-client build",
+    "start": "pnpm --filter ping-server start",
+    "test": "pnpm --filter ping-server test"
   },
   "keywords": [],
-  "author": "",
+  "author": "Hard Patel (https://github.com/HP-69)",
   "license": "ISC",
   "devEngines": {
     "packageManager": {
@@ -24,5 +24,13 @@
   "type": "module",
   "devDependencies": {
     "concurrently": "^10.1.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HP-69/Ping.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HP-69/Ping/issues"
+  },
+  "homepage": "https://github.com/HP-69/Ping#readme"
 }
