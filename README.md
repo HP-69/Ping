@@ -1,159 +1,142 @@
-# Ping 🐥
+<p align="center"><img src="client/public/pingy.svg" width="96" alt="Pingy, the Ping mascot"></p>
 
-A real-time messenger built with **React 19**, **Tailwind CSS v4**, **Node.js/Express**, **Socket.IO** and **MongoDB**, with Pingy the helper bird on board.
+<h1 align="center">Ping</h1>
 
-## Features
+<p align="center">Real-time messages, voice notes, calls and groups in the browser.</p>
 
-- **Messaging**: replies, reactions, edits, forwarding, stars, delete for me or everyone, disappearing messages, formatting (`*bold*`, `_italic_`, `~strike~`, `` `code` ``), drafts and search.
-- **Media**: photos, videos, audio and documents with captions, drag and drop, paste, camera capture, and voice messages with waveforms.
-- **Receipts and presence**: sent, delivered and read ticks, per-person message info, typing and recording indicators, last seen.
-- **Groups**: admins, member management, permissions, photo and description.
-- **Status**: text, photo and video updates that vanish after 24 hours, with viewers and replies.
-- **Calls**: one-to-one voice and video over WebRTC.
-- **Your chats**: pin, archive, mute, mark unread, clear, block, privacy settings, light and dark themes, desktop notifications.
-- **Pingy**: a draggable bird that pings and answers questions about using the app.
+<p align="center"><a href="https://github.com/HP-69/Ping/actions/workflows/ci.yml"><img src="https://github.com/HP-69/Ping/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a></p>
 
-## How messages stay in sync
+## What you can do
 
-1. **Sending** goes through an outbox saved in IndexedDB. Each message has a client-generated ID, so a retry after a dropped connection can never create a duplicate, and each chat's queue is sent in order.
-2. **The server** has one path for creating messages (`services/messages.js`). It stores the message, then pushes it to every device of every member.
-3. **Receipts** are tracked per recipient. The ticks reflect the slowest one.
-4. **After reconnecting**, the client asks `/api/message/sync` for everything that changed since it was last in sync.
-
-```mermaid
-graph TD
-    UI[React UI] --> Store[Local store + IndexedDB outbox]
-    Store -->|REST: send, history, sync, uploads| API[Express]
-    API --> DB[(MongoDB + GridFS)]
-    API -->|events| Socket[Socket.IO]
-    Socket -->|messages, receipts, presence, call signalling| Store
-    Store <-->|WebRTC audio and video| Peer[Other browser]
-```
-
-## Project layout
-
-| Path | Contents |
+| | |
 | :--- | :--- |
-| `server/services` | Messages, chats, media storage, expiry |
-| `server/realtime` | Socket gateway, presence, call signalling |
-| `server/controllers`, `server/routes` | REST API |
-| `client/src/state` | Store, sync engine, calls, notifications |
-| `client/src/components` | Screens, chat view, Pingy |
+| **Message** | Reply, react, edit, forward, star, search, and send messages that disappear |
+| **Share** | Photos, video, audio, documents, camera shots and voice messages |
+| **Call** | One-to-one voice and video over WebRTC |
+| **Group up** | Admins, permissions, and per-person delivery and read receipts |
+| **Post a status** | Text, photo or video that vanishes after 24 hours |
+| **Stay in control** | Block, mute, archive, pin, privacy settings, light and dark themes |
+| **Ask Pingy** | A draggable helper bird that answers questions about the app |
 
-## Good to know
+Messages written offline wait on your device and send when you reconnect.
 
-- Traffic is protected by HTTPS when you deploy behind it. Messages are **not** end-to-end encrypted: the server can read them.
-- Media links are signed, so a file can only be opened by someone who was given its link.
-- Presence and call state live in memory, so run a single server process.
-- Calls and voice messages need HTTPS, except on `localhost`.
-- Everyone who signs up appears in the New chat list.
+## Run it locally
 
-## 🔑 Environment Variables Specification
+You need Node.js 22 or newer, [pnpm](https://pnpm.io) and MongoDB.
 
-### Server Environment Variables (`server/.env`)
-| Variable | Required | Default | Description |
-| :--- | :---: | :--- | :--- |
-| `PORT` | No | `5001` | Port the Express/Socket.IO backend listens on. Defaults to `5001` to prevent macOS AirPlay conflicts. |
-| `NODE_ENV` | No | `development` | Environment mode (`development` or `production`). |
-| `MONGO_URI` | **Yes** | `mongodb://127.0.0.1:27017/ping` | MongoDB connection URI (e.g. MongoDB Atlas cluster string or local Docker container). |
-| `JWT_SECRET` | **Yes** (Prod) | dev-only fallback | High-entropy secret key for signing JSON Web Tokens. |
-| `JWT_EXPIRES_IN` | No | `7d` | Token expiration period (`7d`, `24h`, `30d`). |
-| `GOOGLE_CLIENT_ID` | No | `""` | Google OAuth 2.0 Web Client ID from Google Cloud Console. |
-| `ALLOWED_ORIGINS` | No | `http://localhost:5173,...` | Comma-delimited list of trusted client origins for CORS and Socket.IO. |
-| `MAX_FILE_SIZE_MB` | No | `2048` | Maximum attachment size in megabytes. Files live in MongoDB, so mind your storage plan. |
-| `ENABLE_DEV_LOGIN` | No | `false` | `true` adds password-less test accounts to the sign-in screen. Ignored in production. |
-| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | No | `""` | TURN relay for calls between networks that block direct connections. |
-
-### Client Environment Variables (`client/.env`)
-| Variable | Required | Default | Description |
-| :--- | :---: | :--- | :--- |
-| `VITE_API_URL` | No | `http://localhost:5001` | Full backend REST API URL. Proxied by Vite in dev mode. |
-| `VITE_SOCKET_URL` | No | `http://localhost:5001` | WebSocket gateway URL for Socket.IO real-time events. |
-| `VITE_GOOGLE_CLIENT_ID` | No | `""` | Google OAuth Web Client ID (matches server). |
-
----
-
-## ⚙️ Setup & Installation
-
-### Get the code
 ```bash
 git clone https://github.com/HP-69/Ping.git
 cd Ping
+pnpm install
+cp server/.env.example server/.env
+cp client/.env.example client/.env
 ```
 
-### Quick Start (Single Command)
-Install dependencies and run both frontend and backend concurrently from the root directory:
-```bash
-# 1. Install workspace dependencies
-pnpm install
+In `server/.env`, set:
 
-# 2. Run both server (port 5001) & client (port 5173) in dev mode
+```env
+MONGO_URI=mongodb://127.0.0.1:27017/ping
+ENABLE_DEV_LOGIN=true
+```
+
+In `client/.env`, leave `VITE_GOOGLE_CLIENT_ID=` empty until you have [set up Google sign-in](#google-sign-in).
+
+If MongoDB isn't already running, start it with `docker compose up -d`. Then:
+
+```bash
 pnpm dev
 ```
-Open [http://localhost:5173](http://localhost:5173) in your browser.
 
-> [!NOTE]
-> The backend runs on port `5001` by default to prevent port conflicts with macOS ControlCenter / AirPlay on port `5000`.
+Open <http://localhost:5173> and type any name to sign in. To try a conversation, sign in under a second name in a private window.
 
-### Database Configuration (MongoDB)
-Set your `MONGO_URI` in `server/.env`:
-```env
-MONGO_URI=mongodb+srv://<username>:<password>@<your-cluster>.mongodb.net/ping
-```
-Or start a local MongoDB instance with Docker:
+## Google sign-in
+
+Test accounts are disabled in production, so a live site needs Google sign-in.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client ID of type **Web application**.
+2. Under **Authorized JavaScript origins**, add `http://localhost:5173`, `http://localhost` and your live address.
+3. Put the same ID in `GOOGLE_CLIENT_ID` (`server/.env`) and `VITE_GOOGLE_CLIENT_ID` (`client/.env`), then restart.
+
+## Settings
+
+**`server/.env`**
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `MONGO_URI` | `mongodb://127.0.0.1:27017/ping` | Local or Atlas connection string |
+| `JWT_SECRET` | development only | Signs sessions and media links. Required in production: `openssl rand -base64 32` |
+| `JWT_EXPIRES_IN` | `7d` | How long a session lasts |
+| `NODE_ENV` | `development` | Set to `production` when live |
+| `PORT` | `5001` | API and socket port |
+| `GOOGLE_CLIENT_ID` | empty | Google sign-in |
+| `ALLOWED_ORIGINS` | localhost | Comma-separated sites allowed to connect |
+| `MAX_FILE_SIZE_MB` | `2048` | Largest upload. Files are stored in MongoDB, so mind your storage plan |
+| `ENABLE_DEV_LOGIN` | `false` | Sign in with just a name. Ignored in production |
+| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | empty | Relay for calls between strict networks |
+
+**`client/.env`** (read at build time)
+
+| Variable | Purpose |
+| :--- | :--- |
+| `VITE_API_URL`, `VITE_SOCKET_URL` | Server address. Leave empty when the server also serves the client |
+| `VITE_GOOGLE_CLIENT_ID` | Same value as `GOOGLE_CLIENT_ID` |
+
+## Put it online
+
+The server also serves the built client, so one Node process is enough:
+
 ```bash
-docker compose up -d
+pnpm install
+pnpm build
+NODE_ENV=production pnpm start
 ```
 
-To copy an existing database, including uploaded media, into a new empty one:
+- Set `MONGO_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID` and `ALLOWED_ORIGINS` on the host.
+- Use HTTPS. Browsers block the microphone, camera and calls without it.
+- Run a single server process: presence and calls are kept in memory.
+
+## Moving a database
+
+This copies every collection and uploaded file into a new, empty database. The source is only read.
+
 ```bash
 cd server
 SOURCE_URI="<old connection string>/<old database>" TARGET_URI="<new connection string>/ping" pnpm db:migrate
 ```
 
-### 1. Server Configuration
-Navigate to the server directory:
-```bash
-cd server
-pnpm install
-```
-Create a `.env` file in the `server/` directory (or use default created from `.env.example`):
-```env
-PORT=5001
-MONGO_URI=mongodb+srv://<username>:<password>@<your-cluster>.mongodb.net/ping
-JWT_SECRET=your_jwt_secret_key
-GOOGLE_CLIENT_ID=your_google_oauth_client_id
-ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000
-```
-Start the backend server:
-```bash
-pnpm dev
+## How it works
+
+```mermaid
+graph LR
+    UI[React UI] --> Store[Local store and outbox]
+    Store -->|REST| API[Express]
+    API --> DB[(MongoDB and GridFS)]
+    API -->|events| Socket[Socket.IO]
+    Socket --> Store
+    Store <-->|WebRTC| Peer[Other browser]
 ```
 
-### 2. Client Configuration
-Navigate to the client directory:
-```bash
-cd ../client
-pnpm install
-```
-Create a `.env` file in the `client/` directory:
-```env
-VITE_API_URL=http://localhost:5001
-VITE_SOCKET_URL=http://localhost:5001
-VITE_GOOGLE_CLIENT_ID=your_google_oauth_client_id
-```
-Start the frontend application:
-```bash
-pnpm dev
-```
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+Each message gets an ID on the device that wrote it, so a retry never creates a duplicate. After a reconnect, the client asks the server for everything it missed.
+
+| Path | Contents |
+| :--- | :--- |
+| `client/src/state` | Store, sync, calls, notifications |
+| `client/src/components` | Screens, chat view, Pingy |
+| `server/services` | Messages, chats, media, expiry |
+| `server/realtime` | Sockets, presence, call signalling |
+| `server/controllers`, `server/routes` | REST API |
+
+## Privacy
+
+Messages are **not** end-to-end encrypted: whoever runs the server can read them. Media links are signed, but anyone given a link can open it. Everyone who signs up appears in the New chat list.
 
 ## Tests
 
 ```bash
 pnpm test
 ```
-Runs the API and socket tests against a temporary in-memory MongoDB. They never touch the database in `server/.env`.
+
+These run against a temporary in-memory MongoDB, never the one in `server/.env`.
 
 ## Author
 

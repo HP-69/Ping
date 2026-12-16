@@ -4,7 +4,7 @@ import { fileURLToPath } from "url";
 import compression from "compression";
 import cors from "cors";
 import express from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { isDbConnected } from "./config/db.js";
 import env, { corsOrigin } from "./config/env.js";

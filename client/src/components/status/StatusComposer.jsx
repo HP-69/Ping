@@ -5,7 +5,7 @@ import IconButton from "@/components/common/IconButton";
 import { postMediaStatus, postTextStatus } from "@/state/engine";
 import { attempt, toast } from "@/state/store";
 
-const COLOURS = ["#075e54", "#1f5f8b", "#6a3d9a", "#a23b52", "#8a5a14", "#2f4858", "#3c6e47"];
+const COLOURS = ["#4b36b0", "#1f5f8b", "#6a3d9a", "#a23b52", "#8a5a14", "#2f4858", "#3c6e47"];
 const light = "text-white/80 hover:text-white hover:bg-white/15";
 
 function MediaPreview({ file }) {

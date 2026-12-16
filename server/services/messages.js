@@ -90,7 +90,7 @@ export const createMessage = async (chat, senderId, data) => {
       User.exists({ _id: others[0], blocked: senderId }),
     ]);
     if (me) throw new HttpError(403, "Unblock this contact to send a message");
-    // Like WhatsApp: the sender only ever sees a single tick
+    // The sender only ever sees a single tick
     if (blocker) blockedBy = [others[0]];
   }
 

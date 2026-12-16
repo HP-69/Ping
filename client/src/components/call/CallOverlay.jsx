@@ -44,7 +44,7 @@ export default function CallOverlay() {
   const showRemote = video && phase === "active" && remote;
 
   return (
-    <div role="dialog" aria-label={`Call with ${peer?.displayName}`} className="fixed inset-0 z-[60] flex flex-col items-center bg-[#0b141a] text-white animate-in fade-in duration-150">
+    <div role="dialog" aria-label={`Call with ${peer?.displayName}`} className="fixed inset-0 z-[60] flex flex-col items-center bg-[#100f1a] text-white animate-in fade-in duration-150">
       {remote && (video ? <Stream stream={remote} className={cn("absolute inset-0 w-full h-full object-contain bg-black", !showRemote && "opacity-0")} /> : <Stream stream={remote} tag="audio" />)}
       <div className={cn("relative flex flex-col items-center gap-3", showRemote ? "mt-6 drop-shadow-lg" : "my-auto")}>
         {!showRemote && <Avatar src={peer?.avatar} name={peer?.displayName} size={140} className={phase !== "active" ? "animate-pulse" : ""} />}
@@ -56,7 +56,7 @@ export default function CallOverlay() {
         {phase === "incoming" ? (
           <>
             <Round icon={PhoneOff} label="Decline" onClick={endCall} className="bg-[#d9364f] hover:bg-[#c22c44]" />
-            <Round icon={video ? Video : Phone} label="Accept" onClick={acceptCall} className="bg-[#00a884] hover:bg-[#02916f]" />
+            <Round icon={video ? Video : Phone} label="Accept" onClick={acceptCall} className="bg-[#1f9d63] hover:bg-[#1a8755]" />
           </>
         ) : (
           <>

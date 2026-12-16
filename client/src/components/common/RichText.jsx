@@ -1,4 +1,4 @@
-// WhatsApp-style markup: *bold*, _italic_, ~strike~, `code`, ```block``` and links.
+// Message markup: *bold*, _italic_, ~strike~, `code`, ```block``` and links.
 // Built as React nodes, never as HTML, so message text cannot inject markup.
 const TOKEN =
   /```([\s\S]+?)```|`([^`\n]+)`|(https?:\/\/[^\s<]+|www\.[^\s<]+\.[^\s<]+)|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])|(?<![\w_])_(?!\s)([^_\n]+?)(?<!\s)_(?![\w_])|(?<![\w~])~(?!\s)([^~\n]+?)(?<!\s)~(?![\w~])/g;

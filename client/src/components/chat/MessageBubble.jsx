@@ -30,7 +30,7 @@ const Progress = ({ value, onCancel }) => (
       onCancel();
     }}
     className="absolute inset-0 m-auto w-14 h-14 rounded-full grid place-items-center text-white"
-    style={{ background: `conic-gradient(#00a884 ${value * 360}deg, rgb(0 0 0 / .6) 0)` }}
+    style={{ background: `conic-gradient(var(--c-brand) ${value * 360}deg, rgb(0 0 0 / .6) 0)` }}
   >
     <span className="w-11 h-11 rounded-full bg-black/70 grid place-items-center">
       <X className="w-5 h-5" />
