@@ -105,7 +105,7 @@ export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
   return (
     <section
       aria-label={`Chat with ${title}`}
-      className="flex-1 min-w-0 h-full relative flex flex-col bg-app overflow-hidden"
+      className="flex-1 min-w-0 h-full relative flex flex-col bg-app dot-grid overflow-hidden"
       onDragOver={(e) => {
         if (!canSend || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
@@ -119,15 +119,13 @@ export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
         addFiles([...e.dataTransfer.files]);
       }}
     >
-      <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: "url('/bg-canvas.jpg')", backgroundSize: 412, opacity: "var(--c-wallpaper)" }} />
-
-      <header className="h-[60px] px-2 md:px-4 bg-bar flex items-center gap-1 z-10 shrink-0">
+      <header className="h-16 px-2 md:px-4 bg-panel border-b border-line flex items-center gap-1 z-10 shrink-0">
         <IconButton icon={ArrowLeft} label="Back to chats" onClick={() => selectChat(null)} className="md:hidden" />
         <button type="button" onClick={onInfo} aria-expanded={infoOpen} aria-label={`${title}, open details`} className="flex-1 min-w-0 flex items-center gap-3 text-left">
           <Avatar src={chatAvatar(chat, users, me)} name={title} size={40} group={chat.isGroup} />
           <span className="min-w-0">
             <span className="flex items-center gap-1.5">
-              <span className="truncate">{title}</span>
+              <span className="truncate font-semibold">{title}</span>
               {isMuted(chat) && <BellOff className="w-3.5 h-3.5 text-dim shrink-0" aria-label="Muted" />}
               {chat.disappearing > 0 && <Timer className="w-3.5 h-3.5 text-dim shrink-0" aria-label="Disappearing messages on" />}
             </span>
@@ -165,7 +163,7 @@ export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
       <MessageList chat={chat} firstUnreadCount={firstUnreadCount} actions={actions} />
 
       {blocked ? (
-        <div className="bg-bar z-10 p-4 text-center text-sm">
+        <div className="bg-panel border-t border-line z-10 p-4 text-center text-sm">
           You blocked this contact.{" "}
           <button type="button" className="text-brand font-medium" onClick={() => attempt(setBlocked(peerId, false))}>Unblock</button>
         </div>
@@ -180,7 +178,7 @@ export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
           onDone={() => setEditing(null)}
         />
       ) : (
-        <p className="bg-bar z-10 p-4 text-center text-sm text-dim">Only admins can send messages</p>
+        <p className="bg-panel border-t border-line z-10 p-4 text-center text-sm text-dim">Only admins can send messages</p>
       )}
 
       {attached && (

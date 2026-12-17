@@ -146,7 +146,6 @@
   --c-theirs: #ffffff;
   --c-read: #0878b5;
   --c-danger: #c5283d;
-  --c-wallpaper: 0.08;
   --c-dots: #cfc8e6;
   color-scheme: light;
 }
@@ -166,7 +165,6 @@
   --c-theirs: #211f33;
   --c-read: #6fd0f7;
   --c-danger: #f77f8e;
-  --c-wallpaper: 0.6;
   --c-dots: #262339;
   color-scheme: dark;
 }
