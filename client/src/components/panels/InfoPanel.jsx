@@ -176,7 +176,7 @@ export default function InfoPanel({ chat, onClose }) {
 
   return (
     <aside aria-label="Chat details" className="absolute inset-0 z-30 lg:static lg:w-[360px] shrink-0 bg-panel border-l border-line flex flex-col">
-      <header className="h-[60px] px-3 flex items-center gap-2 bg-bar shrink-0">
+      <header className="h-16 px-3 flex items-center gap-2 bg-panel border-b border-line shrink-0">
         <IconButton icon={X} label="Close details" onClick={onClose} />
         <h2>{chat.isGroup ? "Group info" : "Contact info"}</h2>
       </header>
