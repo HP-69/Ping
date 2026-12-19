@@ -51,10 +51,10 @@ export const HELP_TOPICS = [
   },
   {
     id: "ticks",
-    question: "What do the ticks mean?",
-    keywords: ["tick", "ticks", "check", "checks", "blue", "read", "delivered", "seen", "receipt", "receipts", "grey"],
+    question: "What do the circles on my messages mean?",
+    keywords: ["circle", "circles", "tick", "ticks", "check", "checks", "blue", "read", "delivered", "seen", "receipt", "receipts", "grey"],
     answer:
-      "One tick: sent. Two ticks: delivered. Two blue ticks: read. A clock means it's waiting for your connection.",
+      "Empty circle: sent. Circle with a check: delivered. The same circle in blue: read. A clock means it's waiting for your connection.",
   },
   {
     id: "react",
