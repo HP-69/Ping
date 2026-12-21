@@ -1,4 +1,4 @@
-import { CheckCheck } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 import Avatar from "@/components/common/Avatar";
 import Modal from "@/components/common/Modal";
 import { dateTime, fileSize } from "@/lib/format";
@@ -17,7 +17,7 @@ export default function MessageInfo({ message, chat, onClose }) {
   const section = (title, ids, at, className) =>
     ids.length > 0 && (
       <section className="px-5 pb-4">
-        <h3 className="flex items-center gap-2 text-sm text-dim mb-1"><CheckCheck className={`w-4 h-4 ${className}`} />{title}</h3>
+        <h3 className="flex items-center gap-2 text-sm text-dim mb-1"><CircleCheck className={`w-4 h-4 ${className}`} />{title}</h3>
         {ids.map((id) => (
           <div key={id} className="flex items-center gap-3 py-1.5">
             <Avatar src={users[id]?.avatar} name={users[id]?.displayName} size={36} />
