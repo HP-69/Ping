@@ -128,7 +128,7 @@ Each message gets an ID on the device that wrote it, so a retry never creates a 
 
 ## Privacy
 
-Messages are **not** end-to-end encrypted: whoever runs the server can read them. Media links are signed, but anyone given a link can open it. Everyone who signs up appears in the New chat list.
+Messages are **not** end-to-end encrypted: whoever runs the server can read them. Media links are signed, but anyone given a link can open it. Everyone who signs in is listed on everyone else's Chats screen.
 
 ## Tests
 

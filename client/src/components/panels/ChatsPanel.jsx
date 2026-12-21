@@ -37,7 +37,7 @@ function ChatItem({ chat, selected }) {
 
   return (
     <div
-      className={cn("group/chat relative", selected ? "bg-field" : "hover:bg-bar")}
+      className={cn("group/chat relative mx-2 mb-1 rounded-2xl", selected ? "bg-field" : "hover:bg-bar")}
       onContextMenu={(e) => {
         e.preventDefault();
         setMenu(true);
@@ -47,7 +47,7 @@ function ChatItem({ chat, selected }) {
         <Avatar src={chatAvatar(chat, users, me)} name={title} group={chat.isGroup} online={!chat.isGroup && peer?._id !== me._id && peer?.isActive} />
         <span className="flex-1 min-w-0">
           <span className="flex items-baseline gap-2">
-            <span className="flex-1 truncate">{title}</span>
+            <span className={cn("flex-1 truncate", chat.unreadCount ? "font-semibold" : "font-medium")}>{title}</span>
             {last && <span className={cn("text-xs shrink-0", chat.unreadCount ? "text-brand font-medium" : "text-dim")}>{listTime(last.createdAt)}</span>}
           </span>
           <span className="flex items-center gap-1.5 mt-0.5 h-5">
@@ -164,7 +164,13 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
     return filter !== "groups" || c.isGroup;
   });
   const inChat = new Set(sorted.filter((c) => !c.isGroup).map((c) => otherId(c, me._id)));
-  const people = q ? Object.values(users).filter((u) => !inChat.has(u._id) && `${u.displayName} ${u.userName}`.toLowerCase().includes(q)) : [];
+  // Everyone who has signed in is listed, so nobody has to be searched for first
+  const showPeople = ready && (q || (!archived && filter === "all"));
+  const people = showPeople
+    ? Object.values(users)
+        .filter((u) => u._id !== me._id && !inChat.has(u._id) && `${u.displayName} ${u.userName}`.toLowerCase().includes(q))
+        .sort((a, b) => a.displayName.localeCompare(b.displayName))
+    : [];
   const messages = q.length >= 2 && hits.q === q ? hits.list : [];
 
   return (
@@ -190,9 +196,9 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
         )}
         {shown.map((chat) => <ChatItem key={chat._id} chat={chat} selected={chat._id === selectedId} />)}
 
-        {people.length > 0 && <h2 className="px-4 pt-4 pb-1 text-sm text-brand">People</h2>}
+        {people.length > 0 && <h2 className="px-4 pt-4 pb-1 text-sm text-brand">{q ? "People" : "People on Ping"}</h2>}
         {people.map((u) => (
-          <Row key={u._id} avatar={<Avatar src={u.avatar} name={u.displayName} online={u.isActive} />} title={u.displayName} subtitle={`@${u.userName}`} onClick={() => attempt(openChatWith(u._id))} />
+          <Row key={u._id} avatar={<Avatar src={u.avatar} name={u.displayName} online={u.isActive} />} title={u.displayName} subtitle={q ? `@${u.userName}` : "Tap to start chatting"} onClick={() => attempt(openChatWith(u._id))} />
         ))}
 
         {messages.length > 0 && <h2 className="px-4 pt-4 pb-1 text-sm text-brand">Messages</h2>}
