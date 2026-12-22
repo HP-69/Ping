@@ -174,6 +174,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
     [chats]
   );
   const archivedCount = sorted.filter((c) => c.archived).length;
+  const unreadChats = sorted.filter((c) => !c.archived && (c.unreadCount || c.markedUnread)).length;
   const shown = sorted.filter((c) => {
     if (q) return chatTitle(c, users, me).toLowerCase().includes(q);
     if (c.archived !== archived) return false;
@@ -202,6 +203,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
             {FILTERS.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={cn("px-3 py-1 rounded-full text-sm", filter === key ? "bg-brand/20 text-brand" : "bg-bar text-dim hover:text-ink")}>
                 {label}
+                {key === "unread" && unreadChats > 0 && <span className="ml-1.5 text-xs font-semibold">{unreadChats}</span>}
               </button>
             ))}
           </div>
