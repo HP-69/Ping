@@ -114,6 +114,23 @@ function ChatItem({ chat, selected }) {
   );
 }
 
+function ChatsLoading() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading your chats…</span>
+      {["w-2/5", "w-3/5", "w-1/3", "w-1/2", "w-2/5", "w-3/5"].map((width, i) => (
+        <div key={i} className="mx-2 mb-1 px-3 py-2.5 flex items-center gap-3 animate-pulse">
+          <span className="w-12 h-12 rounded-full bg-field shrink-0" />
+          <span className="flex-1 space-y-2">
+            <span className={cn("block h-3.5 rounded-full bg-field", width)} />
+            <span className="block h-3 w-4/5 rounded-full bg-bar" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const FILTERS = [
   ["all", "All"],
   ["unread", "Unread"],
@@ -206,9 +223,10 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
           <Row key={m._id} title={chatTitle(chats[m.chatId], users, me)} subtitle={`${nameOf(m.sender)}: ${preview(m, { nameOf, meId: me._id })}`} end={<span className="text-xs text-dim self-start">{listTime(m.createdAt)}</span>} onClick={() => selectChat(m.chatId, m._id)} />
         ))}
 
-        {!shown.length && !people.length && !messages.length && (
+        {!ready && !shown.length && <ChatsLoading />}
+        {ready && !shown.length && !people.length && !messages.length && (
           <div className="px-8 py-12 text-center text-sm text-dim">
-            {!ready ? "Loading your chats…" : q ? "Nothing found" : filter !== "all" || archived ? "No chats here" : (
+            {q ? "Nothing found" : filter !== "all" || archived ? "No chats here" : (
               <>
                 <p className="mb-4">No chats yet.</p>
                 <button type="button" onClick={onNew} className="text-brand font-medium">Start one</button>
