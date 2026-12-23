@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { ArrowRight, Camera, Check, Users } from "lucide-react";
+import { ArrowRight, Camera, Check, Hash, Users } from "lucide-react";
 import Avatar from "@/components/common/Avatar";
 import { makeAvatar, pickFiles } from "@/lib/media";
-import { createGroup, openChatWith } from "@/state/engine";
+import { createGroup, joinRoom, openChatWith } from "@/state/engine";
 import { attempt } from "@/state/store";
 import PanelHeader, { Row } from "./PanelHeader";
 import PeoplePicker from "./PeoplePicker";
@@ -56,15 +56,43 @@ function NewGroup({ onBack, onDone }) {
   );
 }
 
+function JoinRoom({ onBack, onDone }) {
+  const [room, setRoom] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!room.trim() || busy) return;
+    setBusy(true);
+    const joined = await attempt(joinRoom(room.trim()));
+    setBusy(false);
+    if (joined) onDone();
+  };
+  return (
+    <form onSubmit={submit} className="flex-1 flex flex-col">
+      <PanelHeader title="Join a room" onBack={onBack} />
+      <label className="px-6 pt-4 text-sm text-brand">
+        Room name
+        <input autoFocus value={room} maxLength={40} autoCapitalize="none" autoComplete="off" spellCheck={false} onChange={(e) => setRoom(e.target.value)} className="mt-1 w-full py-2 bg-transparent border-b-2 border-line focus:border-brand outline-none text-ink text-base" />
+      </label>
+      <p className="px-6 pt-4 text-sm text-dim">If nobody has used this name yet, you open a new room. Anyone who knows the name can join.</p>
+      <button type="submit" aria-label="Join room" disabled={!room.trim() || busy} className={fab}><ArrowRight className="w-6 h-6" /></button>
+    </form>
+  );
+}
+
+const rowIcon = "w-11 h-11 rounded-full bg-brand text-on-brand grid place-items-center";
+
 export default function NewChatPanel({ onBack }) {
-  const [group, setGroup] = useState(false);
-  if (group) return <NewGroup onBack={() => setGroup(false)} onDone={onBack} />;
+  const [step, setStep] = useState(null); // "room" | "group"
+  if (step === "room") return <JoinRoom onBack={() => setStep(null)} onDone={onBack} />;
+  if (step === "group") return <NewGroup onBack={() => setStep(null)} onDone={onBack} />;
   return (
     <>
       <PanelHeader title="New chat" onBack={onBack} />
       <PeoplePicker includeSelf onPick={async (id) => (await attempt(openChatWith(id))) && onBack()}>
-        <Row avatar={<span className="w-11 h-11 rounded-full bg-brand text-on-brand grid place-items-center"><Users className="w-5 h-5" /></span>} title="New group" onClick={() => setGroup(true)} />
-        <h2 className="px-4 pt-3 pb-1 text-sm text-brand">Everyone on Ping</h2>
+        <Row avatar={<span className={rowIcon}><Hash className="w-5 h-5" /></span>} title="Join a room" subtitle="Open to anyone who knows its name" onClick={() => setStep("room")} />
+        <Row avatar={<span className={rowIcon}><Users className="w-5 h-5" /></span>} title="New private group" subtitle="Only people you add" onClick={() => setStep("group")} />
+        <h2 className="px-4 pt-3 pb-1 text-sm text-brand">People in your rooms</h2>
       </PeoplePicker>
     </>
   );

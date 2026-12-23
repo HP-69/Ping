@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Ban, Camera, ChevronDown, FileText, LogOut, Pencil, Trash2, UserPlus, X } from "lucide-react";
+import { Ban, Camera, ChevronDown, FileText, Link, LogOut, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import Avatar from "@/components/common/Avatar";
 import { confirm } from "@/components/common/confirm";
 import IconButton from "@/components/common/IconButton";
@@ -10,6 +10,7 @@ import RichText from "@/components/common/RichText";
 import { api, downloadUrl, mediaUrl } from "@/lib/api";
 import { DISAPPEARING, fileSize, lastSeen, listTime } from "@/lib/format";
 import { makeAvatar, pickFiles } from "@/lib/media";
+import { copyRoomLink } from "@/lib/rooms";
 import {
   addMembers, clearChat, deleteChat, openChatWith, removeMember, setAdmin, setBlocked, setGroupAvatar, updateChat,
 } from "@/state/engine";
@@ -145,7 +146,7 @@ function Members({ chat, isAdmin }) {
             trigger={row}
             items={[
               { label: `Message ${name}`, onSelect: () => attempt(openChatWith(id)) },
-              isAdmin && { label: admin ? "Dismiss as admin" : "Make group admin", onSelect: () => attempt(setAdmin(chat._id, id, !admin)) },
+              isAdmin && { label: admin ? "Dismiss as admin" : "Make admin", onSelect: () => attempt(setAdmin(chat._id, id, !admin)) },
               isAdmin && { label: `Remove ${name}`, danger: true, onSelect: () => confirm({ title: `Remove ${name}?`, actions: [{ label: "Remove", danger: true, run: () => removeMember(chat._id, id) }] }) },
             ]}
           />
@@ -168,6 +169,7 @@ export default function InfoPanel({ chat, onClose }) {
   const canEdit = chat.isGroup && (isAdmin || !chat.onlyAdminsEdit);
   const blocked = me.blocked.includes(peerId);
   const title = chatTitle(chat, users, me);
+  const kind = chat.room ? "room" : "group";
 
   const changePhoto = async () => {
     const [file] = await pickFiles({ accept: "image/*" });
@@ -178,17 +180,17 @@ export default function InfoPanel({ chat, onClose }) {
     <aside aria-label="Chat details" className="absolute inset-0 z-30 lg:static lg:w-[360px] shrink-0 bg-panel border-l border-line flex flex-col">
       <header className="h-16 px-3 flex items-center gap-2 bg-panel border-b border-line shrink-0">
         <IconButton icon={X} label="Close details" onClick={onClose} />
-        <h2>{chat.isGroup ? "Group info" : "Contact info"}</h2>
+        <h2>{chat.isGroup ? `${chat.room ? "Room" : "Group"} info` : "Contact info"}</h2>
       </header>
       <div className="flex-1 overflow-y-auto scroll-slim">
         <div className="flex flex-col items-center gap-1 px-5 py-6 text-center">
           <div className="relative mb-3">
             <Avatar src={chatAvatar(chat, users, me)} name={title} size={160} group={chat.isGroup} />
-            {canEdit && <button type="button" onClick={changePhoto} aria-label="Change group photo" className="absolute bottom-2 right-2 w-10 h-10 rounded-full bg-brand text-on-brand grid place-items-center"><Camera className="w-5 h-5" /></button>}
+            {canEdit && <button type="button" onClick={changePhoto} aria-label={`Change ${kind} photo`} className="absolute bottom-2 right-2 w-10 h-10 rounded-full bg-brand text-on-brand grid place-items-center"><Camera className="w-5 h-5" /></button>}
           </div>
           {chat.isGroup ? (
             <>
-              <EditableText key={`n${chat.name}`} label="Group name" value={chat.name} max={100} canEdit={canEdit} className="text-xl" onSave={(name) => updateChat(chat._id, { name })} />
+              <EditableText key={`n${chat.name}`} label="Group name" value={chat.name} max={100} canEdit={canEdit && !chat.room} className="text-xl" onSave={(name) => updateChat(chat._id, { name })} />
               <EditableText key={`d${chat.description}`} label="Description" value={chat.description} max={2048} multiline canEdit={canEdit} className="text-sm text-dim" onSave={(description) => updateChat(chat._id, { description })} />
             </>
           ) : (
@@ -201,6 +203,12 @@ export default function InfoPanel({ chat, onClose }) {
           )}
         </div>
 
+        {chat.room && (
+          <section className="border-t-8 border-app py-2">
+            <Row avatar={<span className="w-10 h-10 rounded-full bg-brand text-on-brand grid place-items-center"><Link className="w-5 h-5" /></span>} title="Copy invite link" subtitle="Anyone with the link or the room's name can join" onClick={() => copyRoomLink(chat)} />
+          </section>
+        )}
+
         <section className="border-t-8 border-app py-2">
           <label className="flex items-center gap-4 px-5 py-3 text-sm">
             <span className="flex-1">Disappearing messages<span className="block text-xs text-dim">Applies to new messages, for everyone here</span></span>
@@ -211,7 +219,7 @@ export default function InfoPanel({ chat, onClose }) {
           {chat.isGroup && isAdmin && (
             <>
               <Switch label="Only admins can send messages" checked={chat.onlyAdminsSend} onChange={(on) => attempt(updateChat(chat._id, { onlyAdminsSend: on }))} />
-              <Switch label="Only admins can edit group info" checked={chat.onlyAdminsEdit} onChange={(on) => attempt(updateChat(chat._id, { onlyAdminsEdit: on }))} />
+              <Switch label={`Only admins can edit ${kind} info`} checked={chat.onlyAdminsEdit} onChange={(on) => attempt(updateChat(chat._id, { onlyAdminsEdit: on }))} />
             </>
           )}
         </section>
@@ -225,7 +233,7 @@ export default function InfoPanel({ chat, onClose }) {
             <button type="button" className={action} onClick={() => (blocked ? attempt(setBlocked(peerId, false)) : confirm({ title: `Block ${title}?`, body: "They won't be able to message or call you.", actions: [{ label: "Block", danger: true, run: () => setBlocked(peerId, true) }] }))}><Ban className="w-5 h-5" />{blocked ? "Unblock" : "Block"} {title}</button>
           )}
           {chat.isGroup ? (
-            <button type="button" className={action} onClick={() => confirm({ title: `Leave ${title}?`, actions: [{ label: "Leave group", danger: true, run: () => removeMember(chat._id, me._id) }] })}><LogOut className="w-5 h-5" />Leave group</button>
+            <button type="button" className={action} onClick={() => confirm({ title: `Leave ${title}?`, actions: [{ label: "Leave", danger: true, run: () => removeMember(chat._id, me._id) }] })}><LogOut className="w-5 h-5" />Leave {kind}</button>
           ) : (
             <button type="button" className={action} onClick={() => confirm({ title: "Delete this chat?", body: "It is removed from your list only.", actions: [{ label: "Delete chat", danger: true, run: () => deleteChat(chat._id) }] })}><Trash2 className="w-5 h-5" />Delete chat</button>
           )}

@@ -11,11 +11,12 @@ const initial = () => ({
   statuses: [],
   selectedId: null,
   jumpTo: null, // { chatId, messageId }
-  ready: false,
+  ready: false, // something to show, possibly from the cache
+  synced: false, // up to date with the server
   connected: false,
   call: null,
   toasts: [],
-  config: { devLogin: false, maxFileSize: 2048 * 1024 * 1024, iceServers: [] },
+  config: { maxFileSize: 2048 * 1024 * 1024, iceServers: [] },
 });
 
 let state = initial();

@@ -25,7 +25,7 @@ const TYPING_EVERY_MS = 2500;
 const db = localforage.createInstance({ name: "ping" });
 
 let socket = null;
-let session = 0; // bumped on sign-in/out, so late responses of an old session are ignored
+let session = 0; // bumped on joining/leaving, so late responses of an old session are ignored
 let userKey = "";
 let lastSync = null;
 let onSignOut = () => {};
@@ -255,6 +255,11 @@ const setTyping = (chatId, userId, value) => {
 /* ================= sync ================= */
 
 const loadUsers = async () => setState({ users: byId(await api("GET", "/users")) });
+// The server only tells us about people we share a chat with, so a new chat can bring new faces
+const meetPeople = async (chat) => {
+  const { users } = getState();
+  if (chat.participants.some((id) => !users[id])) await loadUsers().catch(() => {});
+};
 const loadStatuses = async () => setState({ statuses: await api("GET", "/status") });
 
 let retryTimer = null;
@@ -292,6 +297,7 @@ const sync = async () => {
         chats,
         messages,
         ready: true,
+        synced: true,
         selectedId: chats[s.selectedId] ? s.selectedId : null,
       };
     });
@@ -346,6 +352,7 @@ const connect = (token) => {
   on("chat:upsert", (chat) => {
     putChat(chat);
     persist();
+    meetPeople(chat);
   });
   on("chat:removed", ({ chatId }) => {
     dropChat(chatId);
@@ -374,7 +381,7 @@ const connect = (token) => {
   attachCalls(socket);
 };
 
-export const startEngine = async ({ token, user, signOut }) => {
+export const startEngine = async ({ token, user, roomId = null, signOut }) => {
   const current = ++session;
   userKey = user._id;
   onSignOut = signOut;
@@ -382,7 +389,7 @@ export const startEngine = async ({ token, user, signOut }) => {
   seen.clear();
   setSession({ token, onExpired: signOut });
   resetState();
-  setState({ me: { blocked: [], privacy: {}, ...user }, users: { [user._id]: user } });
+  setState({ me: { blocked: [], privacy: {}, ...user }, users: { [user._id]: user }, selectedId: roomId });
 
   // Show the last known state immediately, then let the sync correct it
   try {
@@ -417,7 +424,7 @@ export const stopEngine = () => {
   resetState();
 };
 
-// Signing out leaves nothing readable on a shared computer
+// Leaving Ping leaves nothing readable on a shared computer
 export const forgetDevice = async () => {
   clearTimeout(saveTimer);
   saveTimer = null;
@@ -461,6 +468,14 @@ const saveChat = async (request) => {
   return chat;
 };
 
+export const joinRoom = async (room) => {
+  const chat = await api("POST", "/chats/join", { room });
+  await meetPeople(chat);
+  putChat(chat);
+  selectChat(chat._id);
+  return chat;
+};
+
 export const createGroup = async ({ name, members, avatar }) => {
   let chat = await saveChat(api("POST", "/chats/group", { name, members }));
   if (avatar) chat = await setGroupAvatar(chat._id, avatar);
@@ -475,6 +490,12 @@ export const updateChat = (chatId, changes) => saveChat(api("PATCH", `/chats/${c
 export const setChatState = (chatId, changes) => saveChat(api("PUT", `/chats/${chatId}/state`, changes));
 export const addMembers = (chatId, userIds) => saveChat(api("POST", `/chats/${chatId}/members`, { userIds }));
 export const removeMember = (chatId, userId) => api("DELETE", `/chats/${chatId}/members/${userId}`);
+// Nobody can come back as a guest who left, so do not leave them behind in the member lists
+export const leaveAllRooms = () => {
+  const { chats, me } = getState();
+  const rooms = Object.values(chats).filter((c) => c.isGroup);
+  return Promise.allSettled(rooms.map((c) => removeMember(c._id, me._id)));
+};
 export const setAdmin = (chatId, userId, admin) =>
   saveChat(api("PUT", `/chats/${chatId}/admins/${userId}`, { admin }));
 export const clearChat = (chatId) => api("POST", `/chats/${chatId}/clear`);

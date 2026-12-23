@@ -1,18 +1,25 @@
 // Everything Pingy knows. Add a topic here and it becomes answerable.
 export const HELP_TOPICS = [
   {
+    id: "room",
+    question: "How do I join a room?",
+    keywords: ["room", "rooms", "join", "invite", "link", "public", "leave"],
+    answer:
+      "Tap the speech bubble with a plus, then Join a room, and type its name. A new name opens a new room. Copy the invite link from the room's menu to bring friends!",
+  },
+  {
     id: "start",
-    question: "How do I start a chat?",
+    question: "How do I chat with one person?",
     keywords: ["start", "new", "chat", "conversation", "someone", "find", "people", "contact"],
     answer:
-      "Tap the speech bubble with a plus above your chats, then pick a person. You can also just search for their name.",
+      "Tap the speech bubble with a plus above your chats, then pick someone from your rooms. You can also just search for their name.",
   },
   {
     id: "group",
-    question: "How do I make a group?",
+    question: "How do I make a private group?",
     keywords: ["group", "groups", "members", "add", "team", "admin", "admins", "create", "make"],
     answer:
-      "Tap New chat, then New group. Pick members, give it a name, and off you fly! Admins can manage members in the group's info.",
+      "Tap the speech bubble with a plus, then New private group. Pick members, give it a name, and off you fly! Admins can manage members in the group's info.",
   },
   {
     id: "media",

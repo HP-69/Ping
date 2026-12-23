@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
-import { ArrowLeft, BellOff, Info, MoreVertical, Phone, Search, Timer, Trash2, Video, X } from "lucide-react";
+import { ArrowLeft, BellOff, Info, Link, MoreVertical, Phone, Search, Timer, Trash2, Video, X } from "lucide-react";
 import Avatar from "@/components/common/Avatar";
 import { confirm } from "@/components/common/confirm";
 import IconButton from "@/components/common/IconButton";
 import Menu from "@/components/common/Menu";
 import { fileSize, lastSeen } from "@/lib/format";
+import { copyRoomLink } from "@/lib/rooms";
 import {
   clearChat, deleteChat, deleteForEveryone, deleteForMe, openChatWith, selectChat, setBlocked,
 } from "@/state/engine";
@@ -142,7 +143,8 @@ export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
         <Menu
           trigger={<IconButton icon={MoreVertical} label="Chat menu" />}
           items={[
-            { label: chat.isGroup ? "Group info" : "Contact info", icon: Info, onSelect: onInfo },
+            { label: chat.room ? "Room info" : chat.isGroup ? "Group info" : "Contact info", icon: Info, onSelect: onInfo },
+            chat.room && { label: "Copy invite link", icon: Link, onSelect: () => copyRoomLink(chat) },
             { label: "Search", icon: Search, onSelect: onSearch },
             { label: "Close chat", icon: X, onSelect: () => selectChat(null) },
             {
