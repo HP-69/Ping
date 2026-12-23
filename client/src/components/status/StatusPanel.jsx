@@ -48,7 +48,7 @@ export default function StatusPanel() {
       <>
         <h2 className="px-4 pt-4 pb-1 text-sm text-brand">{title}</h2>
         {entries.map(([id, items]) => (
-          <Row key={id} avatar={<Ring items={items}><Avatar src={users[id]?.avatar} size={42} /></Ring>} title={users[id]?.displayName || "Someone"} subtitle={dateTime(items.at(-1).createdAt)} onClick={() => setViewing(id)} />
+          <Row key={id} avatar={<Ring items={items}><Avatar src={users[id]?.avatar} name={users[id]?.displayName} size={42} /></Ring>} title={users[id]?.displayName || "Someone"} subtitle={dateTime(items.at(-1).createdAt)} onClick={() => setViewing(id)} />
         ))}
       </>
     );
@@ -61,7 +61,7 @@ export default function StatusPanel() {
       </PanelHeader>
       <div className="flex-1 overflow-y-auto scroll-slim">
         <Row
-          avatar={groups.mine.length ? <Ring items={groups.mine}><Avatar src={me.avatar} size={42} /></Ring> : <Avatar src={me.avatar} size={48} />}
+          avatar={groups.mine.length ? <Ring items={groups.mine}><Avatar src={me.avatar} name={me.displayName} size={42} /></Ring> : <Avatar src={me.avatar} name={me.displayName} size={48} />}
           title="My status"
           subtitle={groups.mine.length ? dateTime(groups.mine.at(-1).createdAt) : "Add a status. It disappears after 24 hours."}
           onClick={() => (groups.mine.length ? setViewing(me._id) : setComposing("text"))}

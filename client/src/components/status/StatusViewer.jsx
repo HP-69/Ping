@@ -102,7 +102,7 @@ export default function StatusViewer({ userId, onClose }) {
             ))}
           </div>
           <header className="flex items-center gap-3 px-4 py-2">
-            <Avatar src={person?.avatar} size={40} />
+            <Avatar src={person?.avatar} name={person?.displayName} size={40} />
             <div className="flex-1 min-w-0">
               <Dialog.Title className="truncate">{mine ? "My status" : person?.displayName}</Dialog.Title>
               <p className="text-xs text-white/70">{dateTime(status.createdAt)}</p>
@@ -130,7 +130,7 @@ export default function StatusViewer({ userId, onClose }) {
                 {showViewers && (
                   <div className="mt-3 max-h-52 overflow-y-auto text-left rounded-xl bg-black/40 p-2">
                     {status.viewers.map((v) => (
-                      <p key={v.user} className="flex items-center gap-3 p-2 text-sm"><Avatar src={users[v.user]?.avatar} size={32} /><span className="flex-1 truncate">{users[v.user]?.displayName || "Someone"}</span><span className="text-white/60 text-xs">{dateTime(v.at)}</span></p>
+                      <p key={v.user} className="flex items-center gap-3 p-2 text-sm"><Avatar src={users[v.user]?.avatar} name={users[v.user]?.displayName} size={32} /><span className="flex-1 truncate">{users[v.user]?.displayName || "Someone"}</span><span className="text-white/60 text-xs">{dateTime(v.at)}</span></p>
                     ))}
                     {!status.viewers.length && <p className="p-3 text-center text-sm text-white/70">Nobody has seen this yet</p>}
                   </div>

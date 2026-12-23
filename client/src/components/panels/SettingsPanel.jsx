@@ -95,7 +95,7 @@ export default function SettingsPanel({ onLeave }) {
           <Switch label="Read receipts" hint="If off, you won't see others' either. Rooms and groups always show them." checked={me.privacy.readReceipts !== false} onChange={(on) => attempt(updatePrivacy({ readReceipts: on }))} />
           {me.blocked.length > 0 && <h3 className="px-5 pt-3 text-xs text-dim">Blocked contacts</h3>}
           {me.blocked.map((id) => (
-            <Row key={id} avatar={<Avatar src={users[id]?.avatar} size={36} />} title={users[id]?.displayName || "Someone"} onClick={() => attempt(setBlocked(id, false))} end={<span className="text-sm text-brand">Unblock</span>} />
+            <Row key={id} avatar={<Avatar src={users[id]?.avatar} name={users[id]?.displayName} size={36} />} title={users[id]?.displayName || "Someone"} onClick={() => attempt(setBlocked(id, false))} end={<span className="text-sm text-brand">Unblock</span>} />
           ))}
         </Section>
         <Section title="Notifications">

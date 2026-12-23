@@ -29,7 +29,7 @@ export default function PeoplePicker({ picked, onChange, onPick, exclude = NONE,
           <div className="flex flex-wrap gap-1.5 pt-2 max-h-24 overflow-y-auto">
             {picked.map((id) => (
               <button key={id} type="button" onClick={() => toggle(id)} aria-label={`Remove ${users[id]?.displayName}`} className="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-field text-xs">
-                <Avatar src={users[id]?.avatar} size={20} />{users[id]?.displayName}<X className="w-3 h-3" />
+                <Avatar src={users[id]?.avatar} name={users[id]?.displayName} size={20} />{users[id]?.displayName}<X className="w-3 h-3" />
               </button>
             ))}
           </div>
