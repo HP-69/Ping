@@ -75,6 +75,12 @@ graph TD
 
 ## ⚙️ Setup & Installation
 
+### Get the code
+```bash
+git clone https://github.com/HP-69/Ping.git
+cd Ping
+```
+
 ### Quick Start (Single Command)
 Install dependencies and run both frontend and backend concurrently from the root directory:
 ```bash
@@ -92,11 +98,17 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 ### Database Configuration (MongoDB)
 Set your `MONGO_URI` in `server/.env`:
 ```env
-MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/ping
+MONGO_URI=mongodb+srv://<username>:<password>@<your-cluster>.mongodb.net/ping
 ```
 Or start a local MongoDB instance with Docker:
 ```bash
 docker compose up -d
+```
+
+To copy an existing database, including uploaded media, into a new empty one:
+```bash
+cd server
+SOURCE_URI="<old connection string>/<old database>" TARGET_URI="<new connection string>/ping" pnpm db:migrate
 ```
 
 ### 1. Server Configuration
@@ -108,7 +120,7 @@ pnpm install
 Create a `.env` file in the `server/` directory (or use default created from `.env.example`):
 ```env
 PORT=5001
-MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/ping
+MONGO_URI=mongodb+srv://<username>:<password>@<your-cluster>.mongodb.net/ping
 JWT_SECRET=your_jwt_secret_key
 GOOGLE_CLIENT_ID=your_google_oauth_client_id
 ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000
@@ -142,3 +154,7 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 pnpm test
 ```
 Runs the API and socket tests against a temporary in-memory MongoDB. They never touch the database in `server/.env`.
+
+## Author
+
+Hard Patel ([@HP-69](https://github.com/HP-69))

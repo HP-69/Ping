@@ -1,17 +1,18 @@
 {
-  "name": "server",
+  "name": "ping-server",
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
     "test": "node --test test/*.test.js",
     "dev": "nodemon server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "db:migrate": "node scripts/migrateDb.js"
   },
   "keywords": [],
-  "author": "",
+  "author": "Hard Patel (https://github.com/HP-69)",
   "license": "ISC",
   "type": "module",
-  "description": "",
+  "description": "Ping API and socket server",
   "dependencies": {
     "compression": "^1.8.2",
     "cors": "^2.8.6",
@@ -32,5 +33,14 @@
   },
   "engines": {
     "node": ">=22"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HP-69/Ping.git",
+    "directory": "server"
+  },
+  "bugs": {
+    "url": "https://github.com/HP-69/Ping/issues"
+  },
+  "homepage": "https://github.com/HP-69/Ping#readme"
 }
