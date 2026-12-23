@@ -5,6 +5,7 @@ import { emitToUser, emitToUsers } from "../realtime/hub.js";
 import { releaseFile, signFile } from "../services/media.js";
 import { createMessage } from "../services/messages.js";
 import { HttpError, requireId, text } from "../utils/http.js";
+import { messageText } from "../utils/sealed.js";
 
 const BACKGROUNDS = /^#[0-9a-f]{6}$/i;
 const same = (a, b) => String(a) === String(b);
@@ -109,7 +110,7 @@ export const viewStatus = async (req, res) => {
 export const replyToStatus = async (req, res) => {
   const status = await findActive(req.params.id, req.userId);
   if (same(status.user, req.userId)) throw new HttpError(400, "This is your own status");
-  const content = text(req.body?.content, 65536, "Reply");
+  const content = messageText(req.body?.content, "Reply");
   if (!content) throw new HttpError(400, "Reply cannot be empty");
   const chat = await Chat.findOne({
     isGroup: { $ne: true },

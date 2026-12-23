@@ -11,6 +11,7 @@ import env, { corsOrigin } from "./config/env.js";
 import authRoute from "./routes/authRoute.js";
 import chatRoute from "./routes/chatRoute.js";
 import messageRoute from "./routes/messageRoute.js";
+import roomRoute from "./routes/roomRoute.js";
 import statusRoute from "./routes/statusRoute.js";
 import userRoute from "./routes/userRoute.js";
 import { errorHandler } from "./utils/http.js";
@@ -82,6 +83,7 @@ export const createApp = () => {
   app.use("/api/auth", authRoute);
   app.use("/api/chats", chatRoute);
   app.use("/api/message", messageRoute);
+  app.use("/api/rooms", roomRoute);
   app.use("/api/status", statusRoute);
   app.use("/api/users", userRoute);
   app.use("/api", (req, res) => res.status(404).json({ msg: "Not found" }));

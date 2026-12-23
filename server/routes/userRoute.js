@@ -12,6 +12,7 @@ router.get("/me", users.getMe);
 router.put("/profile", users.updateProfile);
 router.put("/avatar", uploadAvatar.single("avatar"), users.updateAvatar);
 router.delete("/avatar", users.removeAvatar);
+router.put("/key", users.setPublicKey);
 router.put("/privacy", users.updatePrivacy);
 router.put("/:userId/block", users.setBlocked);
 

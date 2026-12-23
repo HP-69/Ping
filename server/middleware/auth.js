@@ -4,6 +4,11 @@ import env from "../config/env.js";
 export const signToken = (userId) =>
   jwt.sign({ userId: String(userId) }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
 
+export const sessionLifetimeMs = () => {
+  const { exp, iat } = jwt.decode(signToken("guest"));
+  return (exp - iat) * 1000;
+};
+
 export const verifyToken = (token) => String(jwt.verify(token, env.jwtSecret).userId);
 
 export default function auth(req, res, next) {

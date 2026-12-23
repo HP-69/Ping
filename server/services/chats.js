@@ -78,6 +78,8 @@ const serializeChat = async (chat, userId, unreadCount) => {
     _id: chat._id,
     isGroup: Boolean(chat.isGroup),
     room: chat.roomKey || null,
+    encrypted: Boolean(chat.accessHash),
+    listed: Boolean(chat.listed),
     name: chat.name || "",
     description: chat.description || "",
     avatar: signUrl(chat.avatar),

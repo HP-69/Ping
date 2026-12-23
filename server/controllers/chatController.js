@@ -14,9 +14,10 @@ import {
   requireGroup,
   updateMemberState,
 } from "../services/chats.js";
+import { removeFromGroup } from "../services/members.js";
 import { releaseFile } from "../services/media.js";
 import { postSystem } from "../services/messages.js";
-import { addToRoom, findOrCreateRoom, requireFreeName } from "../services/rooms.js";
+import { addToRoom, createOrFindRoom, requireFreeName } from "../services/rooms.js";
 import { knownIds } from "../services/users.js";
 import { HttpError, idList, requireId, text } from "../utils/http.js";
 
@@ -95,8 +96,9 @@ export const createGroup = async (req, res) => {
   res.status(201).json(await getChatFor(chat._id, req.userId));
 };
 
+// Joins a room, or creates it with `create: true`
 export const joinRoom = async (req, res) => {
-  const room = await findOrCreateRoom(req.body?.room);
+  const room = await createOrFindRoom(req.body);
   if (!isMember(room, req.userId)) {
     const user = await User.findById(req.userId).lean();
     if (!user) throw new HttpError(401, "This account no longer exists");
@@ -140,6 +142,10 @@ export const updateChat = async (req, res) => {
         changes.description = description;
         notices.push(["description", ""]);
       }
+    }
+    if (chat.roomKey && !chat.accessHash && typeof body.listed === "boolean") {
+      if (!admin) throw new HttpError(403, "Only room admins can do that");
+      if (body.listed !== Boolean(chat.listed)) changes.listed = body.listed;
     }
     for (const key of ["onlyAdminsSend", "onlyAdminsEdit"]) {
       if (typeof body[key] !== "boolean" || body[key] === Boolean(chat[key])) continue;
@@ -204,27 +210,7 @@ export const removeMember = async (req, res) => {
 
   // Posted first so that the person leaving is still told about it
   await postSystem(chat, req.userId, leaving ? "left" : "removed", { targets: [target] });
-  const updated = await Chat.findByIdAndUpdate(
-    chat._id,
-    {
-      $pull: { participants: target, admins: target },
-      // Keeps them known to the group, so their old messages still show a name
-      $set: { [`state.${target}.leftAt`]: new Date() },
-    },
-    { returnDocument: "after" }
-  ).lean();
-  await Message.updateMany(
-    { chatId: chat._id, $or: [{ unreadBy: target }, { undeliveredTo: target }] },
-    { $pull: { unreadBy: target, undeliveredTo: target } }
-  );
-
-  // A group must never be left without an admin
-  if (updated.participants.length && !updated.admins.length) {
-    const heir = updated.participants[0];
-    await Chat.updateOne({ _id: chat._id }, { $addToSet: { admins: heir } });
-  }
-  emitToUser(target, "chat:removed", { chatId: chat._id });
-  await pushChat(chat._id, updated.participants);
+  await removeFromGroup(chat, target);
   res.json({ success: true });
 };
 

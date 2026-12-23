@@ -3,6 +3,7 @@ import Status from "../models/Status.js";
 import Chat from "../models/Chat.js";
 import { emitToUsers } from "../realtime/hub.js";
 import { releaseFile } from "./media.js";
+import { removeExpiredGuests } from "./members.js";
 
 const INTERVAL_MS = 30_000;
 
@@ -38,6 +39,7 @@ export const startSweeper = () => {
     running = true;
     try {
       await sweep();
+      await removeExpiredGuests();
     } catch (err) {
       console.error("Sweep failed:", err.message);
     } finally {

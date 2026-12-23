@@ -11,6 +11,10 @@ const chatSchema = new mongoose.Schema(
 
     // Normalised name of a public room; private groups do not have one
     roomKey: String,
+    // Set on end-to-end encrypted rooms: hash of the token that proves someone has the link
+    accessHash: String,
+    // Shown to everyone in the room list
+    listed: { type: Boolean, default: false },
 
     isGroup: { type: Boolean, default: false },
     name: { type: String, trim: true, maxlength: 100 },
@@ -43,5 +47,7 @@ chatSchema.index(
   { roomKey: 1 },
   { unique: true, partialFilterExpression: { roomKey: { $type: "string" } } }
 );
+
+chatSchema.index({ listed: 1, lastMessageAt: -1 }, { partialFilterExpression: { listed: true } });
 
 export default mongoose.model("Chat", chatSchema);

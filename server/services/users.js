@@ -1,7 +1,16 @@
 import Chat from "../models/Chat.js";
 import User from "../models/User.js";
 import { emitToUsers, isUserOnline } from "../realtime/hub.js";
+import { HttpError } from "../utils/http.js";
 import { signUrl } from "./media.js";
+
+// An uncompressed P-256 point, base64url. Optional: browsers only offer
+// encryption on HTTPS and localhost.
+export const cleanPublicKey = (value) => {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || !/^[\w-]{87}$/.test(value)) throw new HttpError(400, "Invalid key");
+  return value;
+};
 
 const has = (list, id) => (list || []).some((x) => String(x) === String(id));
 
@@ -29,6 +38,7 @@ export const publicUser = (user, viewerId) => {
     displayName: user.displayName,
     avatar: signUrl(user.avatar),
     bio: user.bio || "",
+    publicKey: user.publicKey || null,
     isActive: !hidden && isUserOnline(user._id),
     lastSeen: hidden ? null : user.lastSeen,
   };

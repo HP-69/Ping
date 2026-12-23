@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import Chat from "../models/Chat.js";
 import User from "../models/User.js";
 import { isUserOnline } from "../realtime/hub.js";
@@ -19,20 +20,53 @@ const parseRoom = (value) => {
   return { name, key };
 };
 
-// A room is a group with a `roomKey`: whoever knows its name can walk in.
-// Private groups have no key, so they can never be reached this way.
-export const findOrCreateRoom = async (value) => {
-  const { name, key } = parseRoom(value);
-  const find = () => Chat.findOne({ roomKey: key }).lean();
-  const existing = await find();
-  if (existing) return existing;
+// The access token of an encrypted room is derived from the secret in its
+// invite link. It proves that someone has the link without revealing the secret.
+const hashAccess = (value) => {
+  if (typeof value !== "string" || !/^[\w-]{43}$/.test(value)) {
+    throw new HttpError(400, "This invite link is incomplete");
+  }
+  return crypto.createHash("sha256").update(value).digest("hex");
+};
+
+// A room is a group with a `roomKey`. Private groups have none, so they can
+// never be reached by name.
+export const createRoom = async ({ room, description, listed, access }) => {
+  const { name, key } = parseRoom(room);
+  const accessHash = access ? hashAccess(access) : undefined;
   try {
-    return (await Chat.create({ isGroup: true, roomKey: key, name })).toObject();
+    const chat = await Chat.create({
+      isGroup: true,
+      roomKey: key,
+      name,
+      description: text(description, 200, "Description"),
+      accessHash,
+      // Listing a room that needs a link would only frustrate people
+      listed: listed === true && !accessHash,
+    });
+    return chat.toObject();
   } catch (err) {
     if (err.code !== DUPLICATE_KEY) throw err;
-    return find();
+    throw new HttpError(409, `A room called ${name} already exists. Join it, or pick another name.`);
   }
 };
+
+export const findRoom = async ({ room, access }) => {
+  const { name, key } = parseRoom(room);
+  const chat = await Chat.findOne({ roomKey: key }).lean();
+  if (!chat) {
+    throw new HttpError(404, access ? "This room no longer exists" : `There is no room called ${name} yet. Create it?`);
+  }
+  if (chat.accessHash && !access) {
+    throw new HttpError(403, "This room is encrypted. Use its invite link to join.");
+  }
+  if (Boolean(chat.accessHash) !== Boolean(access) || (access && hashAccess(access) !== chat.accessHash)) {
+    throw new HttpError(403, "This invite link does not match the room");
+  }
+  return chat;
+};
+
+export const createOrFindRoom = (body = {}) => (body.create === true ? createRoom(body) : findRoom(body));
 
 // Avoids mix-ups between people who are here now. Names are not verified.
 export const requireFreeName = async (room, name) => {
@@ -60,10 +94,11 @@ export const addToRoom = async (roomId, user) => {
   ).lean();
   if (!updated) {
     const room = await Chat.findById(roomId).select("participants").lean();
-    if (room && isMember(room, userId)) return;
+    if (!room) throw new HttpError(404, "This room no longer exists");
+    if (isMember(room, userId)) return;
     throw new HttpError(409, "This room is full");
   }
-  // The first person in a new or abandoned room looks after it
+  // The first person in a room looks after it
   await Chat.updateOne(
     { _id: roomId, "admins.0": { $exists: false } },
     { $set: { admins: [userId] } }
@@ -71,4 +106,22 @@ export const addToRoom = async (roomId, user) => {
   await broadcastUser(user); // so that the others know the name behind the notice
   await postSystem(updated, userId, "joined");
   await pushChat(roomId, updated.participants);
+};
+
+// Rooms whose creators chose to show them, busiest first
+export const listRooms = async () => {
+  const rooms = await Chat.find({ listed: true, "participants.0": { $exists: true } })
+    .select("name description participants")
+    .sort({ lastMessageAt: -1 })
+    .limit(200)
+    .lean();
+  return rooms
+    .map((r) => ({
+      name: r.name,
+      description: r.description || "",
+      people: r.participants.length,
+      online: r.participants.filter(isUserOnline).length,
+    }))
+    .sort((a, b) => b.online - a.online)
+    .slice(0, 50);
 };

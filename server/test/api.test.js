@@ -8,8 +8,12 @@ let anon;
 const people = {};
 const sockets = [];
 
-const login = async (name, room = "lobby") => {
-  const { body } = await anon("POST", "/api/auth/join", { name, room });
+const rooms = new Set();
+const login = async (name, room = "lobby", extra = {}) => {
+  const create = !rooms.has(room);
+  rooms.add(room);
+  const { body } = await anon("POST", "/api/auth/join", { name, room, create, ...extra });
+  assert.ok(body.token, body.msg);
   const socket = connect(server.url, { auth: { token: body.token }, transports: ["websocket"] });
   sockets.push(socket);
   await new Promise((resolve, reject) => {
@@ -276,7 +280,7 @@ test("a name and a room are enough to talk, and room names are forgiving", async
   const Fay = await login("Fay", "#Book Club");
   const joined = Fay.next("message:new", (m) => m.system?.kind === "joined");
   await say(Fay, { _id: Fay.roomId }, "before Gus");
-  const Gus = await login("Gus", "book-club");
+  const Gus = await login("Gus", "book-club", { create: false });
   assert.equal(Gus.roomId, Fay.roomId);
   assert.equal((await joined).sender, Gus.id);
   const room = (await Gus.api("GET", `/api/chats/${Gus.roomId}`)).body;
@@ -292,12 +296,18 @@ test("a name and a room are enough to talk, and room names are forgiving", async
   assert.equal(again.participants.length, 2, "joining twice changes nothing");
   assert.equal((await Fay.api("PATCH", `/api/chats/${room._id}`, { name: "Other" })).status, 400);
 
-  // People who left keep their name on what they wrote, and an empty room gets a new admin
+  // People who left keep their name on what they wrote
   await Gus.api("DELETE", `/api/chats/${room._id}/members/${Gus.id}`);
   assert.ok((await Fay.api("GET", "/api/users")).body.some((u) => u._id === Gus.id));
   await Fay.api("DELETE", `/api/chats/${room._id}/members/${Fay.id}`);
-  const back = (await Gus.api("POST", "/api/chats/join", { room: "book club" })).body;
-  assert.deepEqual(back.admins, [Gus.id]);
+
+  // Nobody could read an empty room any more, so it is gone and the name is free
+  const { default: Message } = await import("../models/Message.js");
+  assert.equal(await Message.countDocuments({ chatId: room._id }), 0);
+  assert.equal((await Gus.api("POST", "/api/chats/join", { room: "book club" })).status, 404);
+  const fresh = (await Gus.api("POST", "/api/chats/join", { room: "book club", create: true })).body;
+  assert.notEqual(fresh._id, room._id);
+  assert.deepEqual(fresh.admins, [Gus.id]);
 });
 
 test("joining refuses bad input and names in use, and never reuses an identity", async () => {
@@ -307,13 +317,19 @@ test("joining refuses bad input and names in use, and never reuses an identity",
   assert.equal((await join("Zed", "a/b")).status, 400);
   assert.equal((await join("Zed", { $ne: 1 })).status, 400);
   assert.equal((await join("ana", "lobby")).status, 409);
-  const other = await join("Ana", "elsewhere");
+  assert.equal((await join("Zed", "nowhere")).status, 404);
+  assert.equal((await anon("POST", "/api/auth/join", { name: "Zed", room: "Lobby", create: true })).status, 409);
+  const other = await anon("POST", "/api/auth/join", { name: "Ana", room: "elsewhere", create: true });
   assert.equal(other.status, 201);
   assert.notEqual(other.body.user._id, people.Ana.id);
 });
 
 test("simultaneous joins of a new room share it, with one admin", async () => {
-  const joins = await Promise.all(["H1", "H2", "H3", "H4"].map((n) => login(n, "rush")));
+  const created = await Promise.all(
+    [1, 2, 3].map((n) => anon("POST", "/api/auth/join", { name: `C${n}`, room: "rush", create: true }))
+  );
+  assert.deepEqual(created.map((r) => r.status).sort(), [201, 409, 409], "a name is created once");
+  const joins = await Promise.all(["H1", "H2", "H3"].map((n) => login(n, "rush", { create: false })));
   assert.equal(new Set(joins.map((j) => j.roomId)).size, 1);
   const room = (await joins[0].api("GET", `/api/chats/${joins[0].roomId}`)).body;
   assert.equal(room.participants.length, 4);
@@ -324,7 +340,7 @@ test("private groups cannot be joined by name", async () => {
   const { Ana, Ben, Cy } = people;
   const group = (await Ana.api("POST", "/api/chats/group", { name: "Secret", members: [Ben.id] })).body;
   assert.equal(group.room, null);
-  const room = (await Cy.api("POST", "/api/chats/join", { room: "Secret" })).body;
+  const room = (await Cy.api("POST", "/api/chats/join", { room: "Secret", create: true })).body;
   assert.notEqual(room._id, group._id);
 });
 
@@ -336,6 +352,72 @@ test("strangers in other rooms are invisible and cannot be contacted", async () 
   assert.equal((await Ana.api("POST", "/api/chats", { userId: Ivy.id })).status, 404);
   const group = await Ana.api("POST", "/api/chats/group", { name: "Trap", members: [Ivy.id] });
   assert.equal(group.status, 404);
+});
+
+const ACCESS = "a".repeat(43);
+const SEALED = "e2e1.c2VhbGVk";
+
+test("encrypted rooms need the link and refuse readable messages", async () => {
+  const Kim = await login("Kim", "vault", { access: ACCESS, listed: true });
+  const enter = (access) => anon("POST", "/api/auth/join", { name: "Lee", room: "vault", access });
+  assert.equal((await enter()).status, 403);
+  assert.equal((await enter("b".repeat(43))).status, 403);
+  assert.equal((await enter("short")).status, 400);
+  const joined = await enter(ACCESS);
+  assert.equal(joined.status, 201);
+  assert.equal(joined.body.encrypted, true);
+  // An open room behind an encrypted link would mean the link's owner is being fooled
+  assert.equal((await anon("POST", "/api/auth/join", { name: "Lee", room: "lobby", access: ACCESS })).status, 403);
+
+  const room = (await Kim.api("GET", `/api/chats/${Kim.roomId}`)).body;
+  assert.equal(room.encrypted, true);
+  assert.equal(room.listed, false, "a room that needs a link is never listed");
+  assert.equal(room.accessHash, undefined);
+  assert.equal((await say(Kim, room, "readable")).status, 400);
+  const form = fileForm("x", "x.txt", "text/plain", { type: "document" });
+  assert.equal((await Kim.api("POST", `/api/message/${room._id}/file`, form)).status, 400);
+  const long = `e2e1.${"A".repeat(90_000)}`;
+  const sent = (await say(Kim, room, long)).body;
+  assert.equal(sent.content, long);
+  const reply = (await say(Kim, room, SEALED, { replyTo: sent._id })).body;
+  assert.equal(reply.replyTo.content, long, "a quote must stay decryptable");
+  const at = `/api/message/${room._id}/${reply._id}`;
+  assert.equal((await Kim.api("PATCH", at, { content: "readable" })).status, 400);
+  assert.equal((await Kim.api("GET", "/api/message/search?q=c2V")).body.length, 0);
+  const forward = { messageIds: [reply._id], chatIds: [(await direct(Kim, Kim))._id] };
+  assert.equal((await Kim.api("POST", "/api/message/forward", forward)).status, 400);
+});
+
+test("a public key can be set once", async () => {
+  const key = "B".repeat(87);
+  assert.equal((await anon("POST", "/api/auth/join", { name: "Bad", room: "lobby", publicKey: "x" })).status, 400);
+  const Max = await login("Max", "keys", { publicKey: key });
+  assert.equal((await Max.api("PUT", "/api/users/key", { publicKey: "C".repeat(87) })).status, 409);
+  const { Ana } = people;
+  assert.equal((await Ana.api("PUT", "/api/users/key", { publicKey: key })).status, 200);
+  assert.equal((await people.Ben.api("GET", "/api/users")).body.find((u) => u._id === Ana.id).publicKey, key);
+});
+
+test("only rooms that ask for it are listed", async () => {
+  const Nia = await login("Nia", "Town Square", { listed: true, description: "Say hi" });
+  await login("Oz", "quiet corner");
+  const { body } = await anon("GET", "/api/rooms");
+  assert.deepEqual(body, [{ name: "Town Square", description: "Say hi", people: 1, online: 1 }]);
+  await Nia.api("PATCH", `/api/chats/${Nia.roomId}`, { listed: false });
+  assert.equal((await anon("GET", "/api/rooms")).body.length, 0);
+});
+
+test("guests whose session ran out leave their rooms", async () => {
+  const Pat = await login("Pat", "ghosts");
+  const { body: gone } = await anon("POST", "/api/auth/join", { name: "Quinn", room: "ghosts" });
+  const { default: User } = await import("../models/User.js");
+  const { removeExpiredGuests } = await import("../services/members.js");
+  const long = new Date(Date.now() - 8 * 86400000);
+  await User.collection.updateMany({ displayName: { $in: ["Pat", "Quinn"] } }, { $set: { createdAt: long } });
+  await removeExpiredGuests();
+  const room = (await Pat.api("GET", `/api/chats/${Pat.roomId}`)).body;
+  assert.deepEqual(room.participants, [Pat.id], "someone still connected stays");
+  assert.ok(!room.participants.includes(gone.user._id));
 });
 
 test("someone who just joined appears for the room, without their email", async () => {
