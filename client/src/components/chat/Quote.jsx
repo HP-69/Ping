@@ -11,7 +11,7 @@ export default function Quote({ quote, onClick, className }) {
   return (
     <Tag
       {...(onClick && { type: "button", onClick })}
-      className={cn("w-full flex text-left rounded-md overflow-hidden bg-black/10 dark:bg-black/20 border-l-4 border-brand", className)}
+      className={cn("w-full flex text-left rounded-xl overflow-hidden bg-black/10 dark:bg-black/20", className)}
     >
       <span className="flex-1 min-w-0 px-2.5 py-1.5">
         <span className="block text-[13px] font-medium text-brand truncate">

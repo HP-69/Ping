@@ -47,7 +47,7 @@ function Media({ m, onOpen }) {
   if (m.type === "image" || m.type === "video") {
     const ratio = file.width && file.height ? Math.min(Math.max(file.width / file.height, 0.6), 1.9) : 4 / 3;
     return (
-      <div className="relative rounded-md overflow-hidden bg-black/20 w-[330px] max-w-full" style={{ aspectRatio: ratio }}>
+      <div className="relative rounded-2xl overflow-hidden bg-black/20 w-[330px] max-w-full" style={{ aspectRatio: ratio }}>
         <button type="button" onClick={() => onOpen(m)} aria-label={`Open ${m.type}`} className="block w-full h-full">
           {m.type === "image" ? (
             <img src={src} alt={m.content || "Photo"} loading="lazy" className="w-full h-full object-cover" />
@@ -79,7 +79,7 @@ function Media({ m, onOpen }) {
   const extension = file.name?.includes(".") ? file.name.split(".").pop().toUpperCase().slice(0, 5) : "FILE";
   const details = `${extension} · ${fileSize(file.size)}`;
   return (
-    <div className="flex items-center gap-3 p-2.5 rounded-md bg-black/10 dark:bg-black/20 w-[300px] max-w-full">
+    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-black/10 dark:bg-black/20 w-[300px] max-w-full">
       <FileText className="w-8 h-8 text-brand shrink-0" />
       <div className="flex-1 min-w-0">
         <p className="text-sm truncate" title={file.name}>{file.name}</p>
@@ -139,7 +139,7 @@ function MessageBubble({ m, chat, first, actions }) {
   if (m.system) {
     return (
       <div className="flex justify-center py-1">
-        <p className="px-3 py-1.5 rounded-lg bg-raised text-dim text-xs text-center shadow-sm max-w-[85%]">
+        <p className="px-3 py-1 text-dim text-xs text-center rounded-full bg-app max-w-[85%]">
           {preview(m, { nameOf, meId: me._id })}
         </p>
       </div>
@@ -181,7 +181,7 @@ function MessageBubble({ m, chat, first, actions }) {
       <div className={cn("group/msg flex gap-2 max-w-[88%] md:max-w-[70%]", mine ? "self-end" : "self-start")}>
         {chat.isGroup && !mine && (
           <span className="w-7 shrink-0">
-            {first && <img src={mediaUrl(sender?.avatar) || "/default-avatar.jpeg"} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full object-cover" />}
+            {first && <img src={mediaUrl(sender?.avatar) || "/default-avatar.jpeg"} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-[32%] object-cover" />}
           </span>
         )}
         <div className="flex flex-col min-w-0">
@@ -193,10 +193,10 @@ function MessageBubble({ m, chat, first, actions }) {
             }}
             onDoubleClick={() => plain && !local && actions.canSend && actions.reply(m)}
             className={cn(
-              "relative rounded-lg shadow-sm text-ink min-w-[90px]",
-              visual ? "p-1" : "px-2.5 py-1.5",
-              mine ? "bg-mine" : "bg-theirs",
-              first && (mine ? "rounded-tr-none" : "rounded-tl-none")
+              "relative rounded-[20px] text-ink min-w-[90px]",
+              visual ? "p-1" : "px-3.5 py-2",
+              mine ? "bubble-mine" : "bg-theirs border border-line",
+              !first && (mine ? "rounded-tr-md" : "rounded-tl-md")
             )}
           >
             {chat.isGroup && !mine && first && (

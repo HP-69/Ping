@@ -142,11 +142,11 @@
   --c-dim: #5f5a77;
   --c-brand: #5b3fd6;
   --c-on-brand: #ffffff;
-  --c-mine: #e2dbff;
+  --c-mine: #5b3fd6;
   --c-theirs: #ffffff;
   --c-read: #0878b5;
   --c-danger: #c5283d;
-  --c-wallpaper: 0.08;
+  --c-dots: #cfc8e6;
   color-scheme: light;
 }
 
@@ -161,11 +161,11 @@
   --c-dim: #9f9bb8;
   --c-brand: #a08cff;
   --c-on-brand: #100f1a;
-  --c-mine: #43329a;
+  --c-mine: #5a43c8;
   --c-theirs: #211f33;
   --c-read: #6fd0f7;
   --c-danger: #f77f8e;
-  --c-wallpaper: 0.6;
+  --c-dots: #262339;
   color-scheme: dark;
 }
 
@@ -190,6 +190,21 @@
     outline: 2px solid var(--c-brand);
     outline-offset: 1px;
   }
+}
+
+/* Your own messages sit on solid violet, so text and accents inside turn light */
+@utility bubble-mine {
+  --c-ink: #ffffff;
+  --c-brand: #ddd5ff;
+  --c-read: #a5e6ff;
+  --c-danger: #ffc2c9;
+  background: var(--c-mine);
+  color: var(--c-ink);
+}
+
+@utility dot-grid {
+  background-image: radial-gradient(var(--c-dots) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
 }
 
 @utility scroll-slim {

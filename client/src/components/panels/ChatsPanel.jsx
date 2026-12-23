@@ -37,7 +37,7 @@ function ChatItem({ chat, selected }) {
 
   return (
     <div
-      className={cn("group/chat relative", selected ? "bg-field" : "hover:bg-bar")}
+      className={cn("group/chat relative mx-2 mb-1 rounded-2xl", selected ? "bg-field" : "hover:bg-bar")}
       onContextMenu={(e) => {
         e.preventDefault();
         setMenu(true);
@@ -47,7 +47,7 @@ function ChatItem({ chat, selected }) {
         <Avatar src={chatAvatar(chat, users, me)} name={title} group={chat.isGroup} online={!chat.isGroup && peer?._id !== me._id && peer?.isActive} />
         <span className="flex-1 min-w-0">
           <span className="flex items-baseline gap-2">
-            <span className="flex-1 truncate">{title}</span>
+            <span className={cn("flex-1 truncate", chat.unreadCount ? "font-semibold" : "font-medium")}>{title}</span>
             {last && <span className={cn("text-xs shrink-0", chat.unreadCount ? "text-brand font-medium" : "text-dim")}>{listTime(last.createdAt)}</span>}
           </span>
           <span className="flex items-center gap-1.5 mt-0.5 h-5">
@@ -114,6 +114,23 @@ function ChatItem({ chat, selected }) {
   );
 }
 
+function ChatsLoading() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading your chats…</span>
+      {["w-2/5", "w-3/5", "w-1/3", "w-1/2", "w-2/5", "w-3/5"].map((width, i) => (
+        <div key={i} className="mx-2 mb-1 px-3 py-2.5 flex items-center gap-3 animate-pulse">
+          <span className="w-12 h-12 rounded-full bg-field shrink-0" />
+          <span className="flex-1 space-y-2">
+            <span className={cn("block h-3.5 rounded-full bg-field", width)} />
+            <span className="block h-3 w-4/5 rounded-full bg-bar" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const FILTERS = [
   ["all", "All"],
   ["unread", "Unread"],
@@ -157,6 +174,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
     [chats]
   );
   const archivedCount = sorted.filter((c) => c.archived).length;
+  const unreadChats = sorted.filter((c) => !c.archived && (c.unreadCount || c.markedUnread)).length;
   const shown = sorted.filter((c) => {
     if (q) return chatTitle(c, users, me).toLowerCase().includes(q);
     if (c.archived !== archived) return false;
@@ -164,7 +182,13 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
     return filter !== "groups" || c.isGroup;
   });
   const inChat = new Set(sorted.filter((c) => !c.isGroup).map((c) => otherId(c, me._id)));
-  const people = q ? Object.values(users).filter((u) => !inChat.has(u._id) && `${u.displayName} ${u.userName}`.toLowerCase().includes(q)) : [];
+  // Everyone who has signed in is listed, so nobody has to be searched for first
+  const showPeople = ready && (q || (!archived && filter === "all"));
+  const people = showPeople
+    ? Object.values(users)
+        .filter((u) => u._id !== me._id && !inChat.has(u._id) && `${u.displayName} ${u.userName}`.toLowerCase().includes(q))
+        .sort((a, b) => a.displayName.localeCompare(b.displayName))
+    : [];
   const messages = q.length >= 2 && hits.q === q ? hits.list : [];
 
   return (
@@ -179,6 +203,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
             {FILTERS.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={cn("px-3 py-1 rounded-full text-sm", filter === key ? "bg-brand/20 text-brand" : "bg-bar text-dim hover:text-ink")}>
                 {label}
+                {key === "unread" && unreadChats > 0 && <span className="ml-1.5 text-xs font-semibold">{unreadChats}</span>}
               </button>
             ))}
           </div>
@@ -190,9 +215,9 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
         )}
         {shown.map((chat) => <ChatItem key={chat._id} chat={chat} selected={chat._id === selectedId} />)}
 
-        {people.length > 0 && <h2 className="px-4 pt-4 pb-1 text-sm text-brand">People</h2>}
+        {people.length > 0 && <h2 className="px-4 pt-4 pb-1 text-sm text-brand">{q ? "People" : "People on Ping"}</h2>}
         {people.map((u) => (
-          <Row key={u._id} avatar={<Avatar src={u.avatar} name={u.displayName} online={u.isActive} />} title={u.displayName} subtitle={`@${u.userName}`} onClick={() => attempt(openChatWith(u._id))} />
+          <Row key={u._id} avatar={<Avatar src={u.avatar} name={u.displayName} online={u.isActive} />} title={u.displayName} subtitle={q ? `@${u.userName}` : "Tap to start chatting"} onClick={() => attempt(openChatWith(u._id))} />
         ))}
 
         {messages.length > 0 && <h2 className="px-4 pt-4 pb-1 text-sm text-brand">Messages</h2>}
@@ -200,9 +225,10 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
           <Row key={m._id} title={chatTitle(chats[m.chatId], users, me)} subtitle={`${nameOf(m.sender)}: ${preview(m, { nameOf, meId: me._id })}`} end={<span className="text-xs text-dim self-start">{listTime(m.createdAt)}</span>} onClick={() => selectChat(m.chatId, m._id)} />
         ))}
 
-        {!shown.length && !people.length && !messages.length && (
+        {!ready && !shown.length && <ChatsLoading />}
+        {ready && !shown.length && !people.length && !messages.length && (
           <div className="px-8 py-12 text-center text-sm text-dim">
-            {!ready ? "Loading your chats…" : q ? "Nothing found" : filter !== "all" || archived ? "No chats here" : (
+            {q ? "Nothing found" : filter !== "all" || archived ? "No chats here" : (
               <>
                 <p className="mb-4">No chats yet.</p>
                 <button type="button" onClick={onNew} className="text-brand font-medium">Start one</button>

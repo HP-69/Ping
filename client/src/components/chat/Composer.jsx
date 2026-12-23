@@ -82,7 +82,7 @@ export default function Composer({ chat, replyTo, editing, onClearReply, onFiles
   };
 
   return (
-    <div className="relative bg-bar z-10 shrink-0">
+    <div className="relative z-10 shrink-0 m-2 md:mx-4 md:mb-4 rounded-3xl bg-raised border border-line shadow-lg">
       {editing && (
         <div className="flex items-center gap-2 px-4 pt-2 text-sm text-brand">
           <span className="flex-1">Editing message</span>
@@ -95,7 +95,7 @@ export default function Composer({ chat, replyTo, editing, onClearReply, onFiles
           <IconButton icon={X} label="Cancel reply" onClick={onClearReply} />
         </div>
       )}
-      <div className="flex items-end gap-1 px-2.5 py-2">
+      <div className="flex items-end gap-1 p-1.5">
         {recording ? (
           <VoiceRecorder
             chatId={chat._id}
@@ -134,7 +134,7 @@ export default function Composer({ chat, replyTo, editing, onClearReply, onFiles
               value={value}
               maxLength={65536}
               aria-label="Message"
-              placeholder="Type a message"
+              placeholder="Write something…"
               onChange={(e) => {
                 setValue(e.target.value);
                 if (!editing) sendTyping(chat._id, e.target.value ? "typing" : null);
@@ -156,12 +156,12 @@ export default function Composer({ chat, replyTo, editing, onClearReply, onFiles
                   onFiles(files);
                 }
               }}
-              className="flex-1 min-w-0 resize-none px-4 py-2.5 mx-1 bg-field text-ink placeholder:text-dim rounded-3xl text-[15px] leading-5 outline-none scroll-slim"
+              className="flex-1 min-w-0 resize-none px-2 py-2.5 bg-transparent text-ink placeholder:text-dim text-[15px] leading-5 outline-none scroll-slim"
             />
             {editing ? (
-              <IconButton icon={Check} label="Save edit" onClick={submit} iconClass="w-6 h-6 text-brand" />
+              <IconButton icon={Check} label="Save edit" onClick={submit} className="bg-brand text-on-brand hover:bg-brand hover:text-on-brand hover:brightness-110" />
             ) : text ? (
-              <IconButton icon={Send} label="Send" onClick={submit} iconClass="w-6 h-6 text-brand" />
+              <IconButton icon={Send} label="Send" onClick={submit} className="bg-brand text-on-brand hover:bg-brand hover:text-on-brand hover:brightness-110" />
             ) : (
               <IconButton icon={Mic} label="Record voice message" onClick={() => setRecording(true)} iconClass="w-6 h-6" />
             )}

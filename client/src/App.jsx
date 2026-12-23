@@ -80,25 +80,26 @@ function Shell({ onSignOut }) {
   const toggleSide = (name) => setSide(side === name ? null : name);
 
   return (
-    <div className="h-full flex overflow-hidden">
-      <div className={cn("h-full flex flex-col-reverse md:flex-row w-full md:w-auto shrink-0", chat && "hidden md:flex")}>
-        <nav aria-label="Main" className="flex md:flex-col justify-around md:justify-start gap-1 p-2 bg-bar md:w-16 shrink-0 items-center">
+    <div className="h-full flex md:gap-3 md:p-3 overflow-hidden">
+      <div className={cn("h-full flex flex-col-reverse md:flex-row md:gap-3 w-full md:w-auto shrink-0", chat && "hidden md:flex")}>
+        <nav aria-label="Main" className="flex md:flex-col justify-around md:justify-start gap-1 p-2 bg-bar md:bg-transparent md:p-0 md:w-16 shrink-0 items-center">
           {NAV.map(([key, label, Icon]) => (
-            <button key={key} type="button" title={label} aria-label={label} aria-current={active === key ? "page" : undefined} onClick={() => setPanel(key)} className={cn("relative w-11 h-11 rounded-full grid place-items-center text-dim hover:bg-field", active === key && "bg-field text-ink", key === "settings" && "md:mt-auto")}>
-              <Icon className="w-6 h-6" />
-              {key === "chats" && unread > 0 && <span className="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-on-brand text-[11px] font-semibold grid place-items-center">{unread}</span>}
-              {key === "status" && newStatus && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand" />}
+            <button key={key} type="button" title={label} aria-label={label} aria-current={active === key ? "page" : undefined} onClick={() => setPanel(key)} className={cn("relative w-16 h-13 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-dim hover:bg-field", active === key && "bg-brand text-on-brand hover:bg-brand", key === "settings" && "md:mt-auto")}>
+              <Icon className="w-5 h-5" />
+              <span className="text-[11px] font-medium leading-none">{label}</span>
+              {key === "chats" && unread > 0 && <span className="absolute top-0.5 right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-app text-[11px] font-semibold grid place-items-center">{unread}</span>}
+              {key === "status" && newStatus && <span className="absolute top-1.5 right-4 w-2 h-2 rounded-full bg-danger" />}
             </button>
           ))}
-          <button type="button" aria-label="My profile" title="My profile" onClick={() => setPanel("settings")} className="hidden md:block mt-1 rounded-full"><Avatar src={me.avatar} name={me.displayName} size={34} /></button>
+          <button type="button" aria-label="My profile" title="My profile" onClick={() => setPanel("settings")} className="hidden md:block mt-1 rounded-xl"><Avatar src={me.avatar} name={me.displayName} size={34} /></button>
         </nav>
-        <div className="flex-1 min-h-0 md:h-full w-full md:w-[340px] lg:w-[380px] flex flex-col bg-panel border-r border-line">
+        <div className="flex-1 min-h-0 md:h-full w-full md:w-[340px] lg:w-[380px] flex flex-col bg-panel overflow-hidden md:rounded-3xl md:border border-line">
           <Offline />
           {left}
         </div>
       </div>
 
-      <main className={cn("relative flex-1 min-w-0 h-full", chat ? "flex" : "hidden md:flex")}>
+      <main className={cn("relative flex-1 min-w-0 h-full overflow-hidden md:rounded-3xl md:border border-line", chat ? "flex" : "hidden md:flex")}>
         {chat ? (
           <>
             <ChatWindow key={chat._id} chat={chat} infoOpen={side === "info"} onInfo={() => toggleSide("info")} onSearch={() => toggleSide("search")} />
@@ -106,7 +107,7 @@ function Shell({ onSignOut }) {
             {side === "search" && <SearchPanel key={`search${chat._id}`} chat={chat} onClose={() => setSide(null)} />}
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-bar">
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-bar dot-grid">
             <PingyBird size={120} />
             <h2 className="text-2xl mt-6 mb-2">Pick a chat to start pinging</h2>
             <p className="text-sm text-dim max-w-sm">Choose a conversation on the left, or start a new one.</p>

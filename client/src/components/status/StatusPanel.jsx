@@ -15,9 +15,9 @@ function Ring({ items, children }) {
   const step = 100 / items.length;
   return (
     <span className="relative w-[52px] h-[52px] grid place-items-center shrink-0">
-      <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden="true">
+      <svg viewBox="0 0 36 36" className="absolute inset-0" aria-hidden="true">
         {items.map((s, i) => (
-          <circle key={s._id} cx="18" cy="18" r="17" fill="none" strokeWidth="2" pathLength="100" strokeDasharray={`${step - gap} ${100 - step + gap}`} strokeDashoffset={-i * step} className={s.viewed ? "stroke-dim/50" : "stroke-brand"} />
+          <rect key={s._id} x="1" y="1" width="34" height="34" rx="11" fill="none" strokeWidth="2" pathLength="100" strokeDasharray={`${step - gap} ${100 - step + gap}`} strokeDashoffset={-i * step} className={s.viewed ? "stroke-dim/50" : "stroke-brand"} />
         ))}
       </svg>
       {children}

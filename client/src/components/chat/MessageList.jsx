@@ -131,7 +131,7 @@ export default function MessageList({ chat, firstUnreadCount, actions }) {
         <div ref={content} className="min-h-full flex flex-col justify-end py-3" role="log" aria-label="Messages">
           {(loading || !entry) && <Loader2 className="w-6 h-6 mx-auto my-3 animate-spin text-dim" aria-label="Loading messages" />}
           {entry && !items.length && (
-            <p className="self-center my-auto px-4 py-2 rounded-lg bg-raised text-dim text-sm shadow-sm">No messages yet. Say hello!</p>
+            <p className="self-center my-auto px-4 py-2 rounded-full bg-raised text-dim text-sm shadow-sm">No messages yet. Say hello!</p>
           )}
           {items.map((m, i) => {
             const previous = items[i - 1];
@@ -142,8 +142,10 @@ export default function MessageList({ chat, firstUnreadCount, actions }) {
             return (
               <div key={m.clientId || m._id}>
                 {newDay && (
-                  <div className="flex justify-center py-2">
-                    <span className="px-3 py-1.5 rounded-lg bg-raised text-dim text-xs shadow-sm">{dayLabel(m.createdAt)}</span>
+                  <div className="flex items-center gap-3 px-6 md:px-[6%] py-3">
+                    <span className="flex-1 h-px bg-line" />
+                    <span className="text-dim text-xs font-medium">{dayLabel(m.createdAt)}</span>
+                    <span className="flex-1 h-px bg-line" />
                   </div>
                 )}
                 {m._id === dividerId && (

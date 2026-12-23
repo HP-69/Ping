@@ -271,6 +271,17 @@ test("history pages without gaps and can jump to an old message", async () => {
   assert.ok(jump.body.messages.some((m) => m._id === sent[2]._id));
 });
 
+test("someone who just signed up appears for everyone, without their email", async () => {
+  const { Ana } = people;
+  const announced = Ana.next("user:update", (u) => u.displayName === "Eve");
+  const Eve = await login("Eve");
+  assert.equal((await announced)._id, Eve.id);
+  const listed = (await Ana.api("GET", "/api/users")).body.find((u) => u._id === Eve.id);
+  assert.equal(listed.displayName, "Eve");
+  assert.equal(listed.email, undefined);
+  assert.ok((await Eve.api("GET", "/api/users")).body.some((u) => u._id === Ana.id));
+});
+
 test("blocking hides messages and presence", async () => {
   const { Cy, Dee } = people;
   const chat = await direct(Cy, Dee);

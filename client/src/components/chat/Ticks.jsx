@@ -1,13 +1,13 @@
-import { AlertCircle, Check, CheckCheck, Clock3 } from "lucide-react";
+import { AlertCircle, Circle, CircleCheck, Clock3 } from "lucide-react";
 import { useMe } from "@/state/store";
 import { cn } from "@/lib/utils";
 
 const VIEW = {
   pending: [Clock3, "Waiting to send"],
   failed: [AlertCircle, "Not sent"],
-  sent: [Check, "Sent"],
-  delivered: [CheckCheck, "Delivered"],
-  read: [CheckCheck, "Read"],
+  sent: [Circle, "Sent"],
+  delivered: [CircleCheck, "Delivered"],
+  read: [CircleCheck, "Read"],
 };
 
 export default function Ticks({ status, group = false, className }) {
@@ -20,7 +20,7 @@ export default function Ticks({ status, group = false, className }) {
     <Icon
       role="img"
       aria-label={label}
-      className={cn("w-4 h-4 shrink-0", shown === "read" && "text-read", shown === "failed" && "text-danger", className)}
+      className={cn("w-3.5 h-3.5 shrink-0", className, shown === "read" && "text-read", shown === "failed" && "text-danger")}
     />
   );
 }

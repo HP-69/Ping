@@ -3,9 +3,9 @@ import IconButton from "@/components/common/IconButton";
 
 export default function PanelHeader({ title, onBack, children }) {
   return (
-    <header className="h-[60px] px-3 flex items-center gap-2 shrink-0">
+    <header className="h-16 px-3 flex items-center gap-2 shrink-0">
       {onBack && <IconButton icon={ArrowLeft} label="Back" onClick={onBack} />}
-      <h1 className="flex-1 text-xl font-semibold px-1 truncate">{title}</h1>
+      <h1 className="flex-1 text-2xl font-bold tracking-tight px-1 truncate">{title}</h1>
       {children}
     </header>
   );
