@@ -1,24 +1,20 @@
 import jwt from "jsonwebtoken";
+import env from "../config/env.js";
 
-export default function auth( req, res, next ) {
-  const header = req.headers.authorization;
+export const signToken = (userId) =>
+  jwt.sign({ userId: String(userId) }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
 
-  if (!header || !header.startsWith("Bearer ")) {
-    return res.status(401).json({ msg: "No token provided " });
+export const verifyToken = (token) => String(jwt.verify(token, env.jwtSecret).userId);
+
+export default function auth(req, res, next) {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
+  if (scheme !== "Bearer" || !token) {
+    return res.status(401).json({ msg: "Please sign in" });
   }
-
-  // Bearer tokenString
-  const token = header.split(" ")[1];
-
-  if (!token) {
-    res.status(401).json({ msg: "No token string provided" });
-  }
-
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = decoded.userId;
-    next();
-  } catch (err) {
-    return res.status(401).json({ msg: "Token is not valid" });
+    req.userId = verifyToken(token);
+  } catch {
+    return res.status(401).json({ msg: "Your session has expired" });
   }
+  next();
 }
