@@ -16,6 +16,12 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // ECDH key for one-to-one encryption. Set once: a changed key means someone is meddling.
+    publicKey: String,
+
+    // When a guest was taken out of their rooms because their session ran out
+    expiredAt: Date,
+
     userName: {
       type: String,
       unique: true,

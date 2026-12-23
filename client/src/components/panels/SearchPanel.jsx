@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import IconButton from "@/components/common/IconButton";
 import SearchField from "@/components/common/SearchField";
-import { api } from "@/lib/api";
 import { listTime, preview } from "@/lib/format";
+import { fetchMessages, loadHistory, matches } from "@/state/engine";
+import { isEncrypted } from "@/state/keys";
 import { nameOf, setState, useMe } from "@/state/store";
 import { Row } from "./PanelHeader";
 
@@ -12,18 +13,28 @@ export default function SearchPanel({ chat, onClose }) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState({ q: "", list: [] });
   const q = query.trim();
+  const encrypted = isEncrypted(chat);
+  const history = useRef(null); // decrypted once, when the first search starts
   useEffect(() => {
     if (!q) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const list = await api("GET", `/message/${chat._id}/search?q=${encodeURIComponent(q)}`).catch(() => []);
+      let list = [];
+      try {
+        if (encrypted) {
+          history.current ||= loadHistory(chat._id);
+          list = (await history.current).filter((m) => matches(m, q));
+        } else list = await fetchMessages(`/message/${chat._id}/search?q=${encodeURIComponent(q)}`);
+      } catch {
+        history.current = null; // try again with the next search
+      }
       if (!cancelled) setResult({ q, list });
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [q, chat._id]);
+  }, [q, chat._id, encrypted]);
   const list = q && result.q === q ? result.list : [];
 
   return (

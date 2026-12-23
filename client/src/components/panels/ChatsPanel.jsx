@@ -8,9 +8,8 @@ import IconButton from "@/components/common/IconButton";
 import Menu from "@/components/common/Menu";
 import SearchField from "@/components/common/SearchField";
 import Ticks from "@/components/chat/Ticks";
-import { api } from "@/lib/api";
 import { listTime, preview } from "@/lib/format";
-import { deleteChat, openChatWith, removeMember, selectChat, setChatState } from "@/state/engine";
+import { deleteChat, openChatWith, removeMember, searchEverywhere, selectChat, setChatState } from "@/state/engine";
 import { attempt, chatAvatar, chatTitle, isMuted, nameOf, otherId, useMe, useStore } from "@/state/store";
 import { cn } from "@/lib/utils";
 import PanelHeader, { Row } from "./PanelHeader";
@@ -101,8 +100,8 @@ function ChatItem({ chat, selected }) {
           !chat.unreadCount && { label: chat.markedUnread ? "Mark as read" : "Mark as unread", icon: MailOpen, onSelect: () => change({ markedUnread: !chat.markedUnread }) },
           chat.isGroup
             ? {
-                label: "Leave group", icon: LogOut, danger: true,
-                onSelect: () => confirm({ title: `Leave ${title}?`, actions: [{ label: "Leave group", danger: true, run: () => removeMember(chat._id, me._id) }] }),
+                label: chat.room ? "Leave room" : "Leave group", icon: LogOut, danger: true,
+                onSelect: () => confirm({ title: `Leave ${title}?`, actions: [{ label: "Leave", danger: true, run: () => removeMember(chat._id, me._id) }] }),
               }
             : {
                 label: "Delete chat", icon: Trash2, danger: true,
@@ -134,7 +133,7 @@ function ChatsLoading() {
 const FILTERS = [
   ["all", "All"],
   ["unread", "Unread"],
-  ["groups", "Groups"],
+  ["groups", "Rooms & groups"],
 ];
 
 export default function ChatsPanel({ archived = false, onNew, onArchived, onBack }) {
@@ -152,7 +151,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
     if (q.length < 2) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const list = await api("GET", `/message/search?q=${encodeURIComponent(q)}`).catch(() => []);
+      const list = await searchEverywhere(q).catch(() => []);
       if (!cancelled) setHits({ q, list });
     }, 250);
     return () => {
@@ -182,7 +181,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
     return filter !== "groups" || c.isGroup;
   });
   const inChat = new Set(sorted.filter((c) => !c.isGroup).map((c) => otherId(c, me._id)));
-  // Everyone who has signed in is listed, so nobody has to be searched for first
+  // Everyone in your rooms is listed, so nobody has to be searched for first
   const showPeople = ready && (q || (!archived && filter === "all"));
   const people = showPeople
     ? Object.values(users)
@@ -194,7 +193,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
   return (
     <>
       <PanelHeader title={archived ? "Archived" : "Chats"} onBack={onBack}>
-        {!archived && <IconButton icon={MessageSquarePlus} label="New chat" onClick={onNew} />}
+        {!archived && <IconButton icon={MessageSquarePlus} label="Join a room or start a chat" onClick={onNew} />}
       </PanelHeader>
       <div className="px-3 pb-2 space-y-2">
         <SearchField value={query} onChange={setQuery} placeholder="Search chats and messages" />
@@ -215,7 +214,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
         )}
         {shown.map((chat) => <ChatItem key={chat._id} chat={chat} selected={chat._id === selectedId} />)}
 
-        {people.length > 0 && <h2 className="px-4 pt-4 pb-1 text-sm text-brand">{q ? "People" : "People on Ping"}</h2>}
+        {people.length > 0 && <h2 className="px-4 pt-4 pb-1 text-sm text-brand">{q ? "People" : "People in your rooms"}</h2>}
         {people.map((u) => (
           <Row key={u._id} avatar={<Avatar src={u.avatar} name={u.displayName} online={u.isActive} />} title={u.displayName} subtitle={q ? `@${u.userName}` : "Tap to start chatting"} onClick={() => attempt(openChatWith(u._id))} />
         ))}
@@ -231,7 +230,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
             {q ? "Nothing found" : filter !== "all" || archived ? "No chats here" : (
               <>
                 <p className="mb-4">No chats yet.</p>
-                <button type="button" onClick={onNew} className="text-brand font-medium">Start one</button>
+                <button type="button" onClick={onNew} className="text-brand font-medium">Join a room</button>
               </>
             )}
           </div>

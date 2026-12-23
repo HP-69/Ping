@@ -5,6 +5,7 @@ import { emitToUser } from "../realtime/hub.js";
 import { serializeMessage } from "./messages.js";
 import { signUrl } from "./media.js";
 
+export const MAX_GROUP_SIZE = 1024;
 const EPOCH = new Date(0);
 
 export const memberState = (chat, userId) => chat.state?.[String(userId)] || {};
@@ -76,6 +77,9 @@ const serializeChat = async (chat, userId, unreadCount) => {
   return {
     _id: chat._id,
     isGroup: Boolean(chat.isGroup),
+    room: chat.roomKey || null,
+    encrypted: Boolean(chat.accessHash),
+    listed: Boolean(chat.listed),
     name: chat.name || "",
     description: chat.description || "",
     avatar: signUrl(chat.avatar),

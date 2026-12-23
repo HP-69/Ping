@@ -19,9 +19,9 @@ import {
   snapshotForReply,
 } from "../services/messages.js";
 import { escapeRegex, HttpError, idList, isId, oid, requireId, text } from "../utils/http.js";
+import { isSealed, messageText, NOT_SEALED, requireSealed } from "../utils/sealed.js";
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000;
-const MAX_CONTENT = 65536;
 const NEWEST_FIRST = { createdAt: -1, _id: -1 };
 const MEDIA_TYPES = ["image", "video", "audio", "document"];
 
@@ -139,6 +139,8 @@ export const searchMessages = async (req, res) => {
     $and: [
       { $or: chats.map((c) => visibleFilter(c, req.userId)) },
       { $or: [{ content: pattern }, { "file.name": pattern }] },
+      // Ciphertext matches short searches by accident. Clients search it themselves.
+      { content: NOT_SEALED },
       { deleted: false, type: { $nin: ["system", "call"] } },
     ],
   })
@@ -183,13 +185,15 @@ export const getStarred = async (req, res) => {
 export const sendMessage = async (req, res) => {
   const chat = await requireChat(req.params.chatId, req.userId);
   requireSender(chat, req.userId);
-  const content = text(req.body?.content, MAX_CONTENT, "Message");
+  const content = messageText(req.body?.content);
   if (!content) throw new HttpError(400, "Message cannot be empty");
+  requireSealed(chat, content);
 
   const { message, created } = await createMessage(chat, req.userId, {
     type: "text",
     content,
     clientId: cleanClientId(req.body.clientId),
+    forwarded: req.body.forwarded === true,
     replyTo: await quoted(chat, req.body.replyTo, req.userId),
   });
   res.status(created ? 201 : 200).json(serializeMessage(message, req.userId));
@@ -223,10 +227,13 @@ export const sendFileMessage = async (req, res) => {
   let stored = false;
   try {
     if (!MEDIA_TYPES.includes(body.type)) throw new HttpError(400, "Invalid file type");
+    const content = messageText(body.content, "Caption");
+    requireSealed(req.chat, content);
     const { message, created } = await createMessage(req.chat, req.userId, {
       type: body.type,
-      content: text(body.content, MAX_CONTENT, "Caption"),
+      content,
       clientId: cleanClientId(body.clientId),
+      forwarded: body.forwarded === "true",
       replyTo: await quoted(req.chat, body.replyTo, req.userId),
       file: {
         // Sent as a field because multipart filenames lose non-ASCII characters
@@ -265,11 +272,16 @@ export const forwardMessages = async (req, res) => {
   }
   const forwardable = originals.filter((m) => !["system", "call"].includes(m.type));
   if (!forwardable.length) throw new HttpError(400, "These messages cannot be forwarded");
+  // Each chat has its own key, so only the sender's browser can move these
+  if (forwardable.some((m) => isSealed(m.content))) {
+    throw new HttpError(400, "Encrypted messages have to be sent again by your browser");
+  }
 
   const targets = [];
   for (const id of chatIds) {
     const chat = await requireChat(id, req.userId);
     requireSender(chat, req.userId);
+    requireSealed(chat, "");
     targets.push(chat);
   }
   for (const chat of targets) {
@@ -306,7 +318,11 @@ export const editMessage = async (req, res) => {
   if (Date.now() - message.createdAt > EDIT_WINDOW_MS) {
     throw new HttpError(400, "Messages can only be edited for 15 minutes");
   }
-  const content = text(req.body?.content, MAX_CONTENT, "Message");
+  const content = messageText(req.body?.content);
+  requireSealed(chat, content);
+  if (isSealed(message.content) && !isSealed(content)) {
+    throw new HttpError(400, "An encrypted message cannot become a readable one");
+  }
   if (!content && message.type === "text") throw new HttpError(400, "Message cannot be empty");
 
   const updated = await Message.findByIdAndUpdate(

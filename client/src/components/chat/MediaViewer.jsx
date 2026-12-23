@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronLeft, ChevronRight, Download, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, X, ZoomIn, ZoomOut } from "lucide-react";
 import IconButton from "@/components/common/IconButton";
-import { downloadUrl, mediaUrl } from "@/lib/api";
+import { useFileUrl } from "@/lib/files";
 import { dateTime } from "@/lib/format";
 import { localPreview } from "@/state/engine";
 import { nameOf } from "@/state/store";
+import DownloadButton from "./DownloadButton";
 
 export default function MediaViewer({ items, startId, onClose }) {
   const [id, setId] = useState(startId);
   const [zoom, setZoom] = useState(false);
   const index = Math.max(0, items.findIndex((m) => m._id === id));
   const m = items[index];
+  const own = m && localPreview(m);
+  const fetched = useFileUrl(m?.file, !own);
 
   const go = (step) => {
     const next = items[index + step];
@@ -23,7 +26,7 @@ export default function MediaViewer({ items, startId, onClose }) {
     if (!m) onClose(); // deleted while open
   }, [m, onClose]);
   if (!m) return null;
-  const src = localPreview(m) || mediaUrl(m.file.url);
+  const src = own || fetched;
   const light = "text-white/80 hover:text-white hover:bg-white/15";
 
   return (
@@ -46,15 +49,15 @@ export default function MediaViewer({ items, startId, onClose }) {
               <IconButton icon={zoom ? ZoomOut : ZoomIn} label={zoom ? "Zoom out" : "Zoom in"} onClick={() => setZoom(!zoom)} className={light} />
             )}
             {m.file.url && (
-              <a href={downloadUrl(m.file)} download aria-label="Download" title="Download" className={`p-2 rounded-full ${light}`}>
-                <Download className="w-5 h-5" />
-              </a>
+              <DownloadButton file={m.file} className={`p-2 rounded-full ${light}`} />
             )}
             <IconButton icon={X} label="Close" onClick={onClose} className={light} />
           </header>
           <div className="relative flex-1 min-h-0">
             <div className={zoom ? "h-full overflow-auto" : "h-full flex items-center justify-center p-2"}>
-              {m.type === "image" ? (
+              {!src ? (
+                <Loader2 className="w-8 h-8 animate-spin" aria-label="Decrypting" />
+              ) : m.type === "image" ? (
                 <img
                   src={src}
                   alt={m.content || "Photo"}

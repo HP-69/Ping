@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleDashed, MessageCircle, Settings, Star, WifiOff } from "lucide-react";
-import SignIn from "./components/auth/SignIn";
+import JoinScreen from "./components/auth/JoinScreen";
 import CallOverlay from "./components/call/CallOverlay";
 import ChatWindow from "./components/chat/ChatWindow";
 import Avatar from "./components/common/Avatar";
@@ -15,10 +15,11 @@ import SearchPanel from "./components/panels/SearchPanel";
 import SettingsPanel from "./components/panels/SettingsPanel";
 import StarredPanel from "./components/panels/StarredPanel";
 import StatusPanel from "./components/status/StatusPanel";
+import { clearInvite, readInvite } from "./lib/rooms";
 import { cn } from "./lib/utils";
-import { forgetDevice, loadConfig, startEngine, stopEngine } from "./state/engine";
+import { forgetDevice, joinRoom, leaveAllRooms, loadConfig, startEngine, stopEngine } from "./state/engine";
 import { setPrefs, usePrefs } from "./state/preferences";
-import { isMuted, toast, useChat, useMe, useStore } from "./state/store";
+import { attempt, isMuted, toast, useChat, useMe, useStore } from "./state/store";
 
 const readSession = () => {
   try {
@@ -54,12 +55,13 @@ function Offline() {
   );
 }
 
-function Shell({ onSignOut }) {
+function Shell({ onLeave }) {
   const me = useMe();
   const selectedId = useStore((s) => s.selectedId);
   const chat = useChat(selectedId);
   const unread = useStore((s) => Object.values(s.chats).filter((c) => !c.archived && !isMuted(c) && (c.unreadCount || c.markedUnread)).length);
   const newStatus = useStore((s) => s.statuses.some((x) => !x.viewed));
+  const synced = useStore((s) => s.synced);
   const { pingy } = usePrefs();
   const [panel, setPanel] = useState("chats");
   const [side, setSide] = useState(null); // "info" | "search"
@@ -68,13 +70,21 @@ function Shell({ onSignOut }) {
     document.title = unread ? `(${unread}) Ping` : "Ping";
   }, [unread]);
 
+  // Opened an invite link while already on Ping
+  useEffect(() => {
+    const invite = synced && readInvite();
+    if (!invite) return;
+    clearInvite();
+    attempt(joinRoom(invite));
+  }, [synced]);
+
   const left = {
     chats: <ChatsPanel onNew={() => setPanel("new")} onArchived={() => setPanel("archived")} />,
     archived: <ChatsPanel archived onBack={() => setPanel("chats")} />,
     new: <NewChatPanel onBack={() => setPanel("chats")} />,
     status: <StatusPanel />,
     starred: <StarredPanel />,
-    settings: <SettingsPanel onSignOut={onSignOut} />,
+    settings: <SettingsPanel onLeave={onLeave} />,
   }[panel];
   const active = ["new", "archived"].includes(panel) ? "chats" : panel;
   const toggleSide = (name) => setSide(side === name ? null : name);
@@ -109,8 +119,8 @@ function Shell({ onSignOut }) {
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-bar dot-grid">
             <PingyBird size={120} />
-            <h2 className="text-2xl mt-6 mb-2">Pick a chat to start pinging</h2>
-            <p className="text-sm text-dim max-w-sm">Choose a conversation on the left, or start a new one.</p>
+            <h2 className="text-2xl mt-6 mb-2">Pick a room to start pinging</h2>
+            <p className="text-sm text-dim max-w-sm">Choose a conversation on the left, or join another room.</p>
           </div>
         )}
       </main>
@@ -134,9 +144,10 @@ export default function App() {
   const [session, setSession] = useState(readSession);
   const running = useStore((s) => Boolean(s.me));
 
-  const signIn = useCallback((next) => {
+  const enter = useCallback((next) => {
     localStorage.setItem("token", next.token);
     localStorage.setItem("user", JSON.stringify(next.user));
+    clearInvite();
     setSession(next);
   }, []);
   const signOut = useCallback(async () => {
@@ -147,13 +158,18 @@ export default function App() {
     await forgetDevice();
   }, []);
 
+  const leave = useCallback(async () => {
+    await leaveAllRooms();
+    await signOut();
+  }, [signOut]);
+
   useEffect(() => {
     loadConfig();
   }, []);
   useEffect(() => {
     if (!session) return;
     startEngine({ ...session, signOut });
-    // Signing in or out in another tab applies here too
+    // Joining or leaving in another tab applies here too
     const onStorage = (e) => e.key === "token" && window.location.reload();
     window.addEventListener("storage", onStorage);
     return () => {
@@ -164,7 +180,7 @@ export default function App() {
 
   return (
     <>
-      {!session ? <SignIn onSignIn={signIn} /> : running && <Shell onSignOut={signOut} />}
+      {!session ? <JoinScreen onJoin={enter} /> : running && <Shell onLeave={leave} />}
       <ConfirmHost />
       <Toasts />
     </>

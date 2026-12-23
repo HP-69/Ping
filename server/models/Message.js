@@ -24,7 +24,7 @@ const messageSchema = new mongoose.Schema(
       enum: ["text", "image", "video", "audio", "document", "system", "call"],
       default: "text",
     },
-    content: { type: String, default: "", trim: true, maxlength: 65536 },
+    content: { type: String, default: "", trim: true, maxlength: 262144 },
     file: { type: new mongoose.Schema(fileFields, { _id: false }), default: null },
 
     // Client-generated id: matches optimistic UI and makes retries idempotent

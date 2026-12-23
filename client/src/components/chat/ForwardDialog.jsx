@@ -3,7 +3,6 @@ import { Check } from "lucide-react";
 import Avatar from "@/components/common/Avatar";
 import Modal, { Button } from "@/components/common/Modal";
 import SearchField from "@/components/common/SearchField";
-import { api } from "@/lib/api";
 import { forward, selectChat } from "@/state/engine";
 import { attempt, chatAvatar, chatTitle, toast, useMe, useStore } from "@/state/store";
 
@@ -32,21 +31,18 @@ export default function ForwardDialog({ message, onClose }) {
   const submit = async () => {
     setBusy(true);
     const done = await attempt(
-      (async () => {
-        const chatIds = await Promise.all(
-          picked.map(async (key) => {
-            const [kind, id] = key.split(":");
-            return kind === "chat" ? id : (await api("POST", "/chats", { userId: id }))._id;
-          })
-        );
-        await forward([message._id], chatIds);
-        return chatIds;
-      })()
+      forward(
+        message,
+        picked.map((key) => {
+          const [kind, id] = key.split(":");
+          return kind === "chat" ? { chatId: id } : { userId: id };
+        })
+      )
     );
     setBusy(false);
     if (!done) return;
     onClose();
-    if (done.length === 1 && chats[done[0]]) selectChat(done[0]);
+    if (done.length === 1) selectChat(done[0]._id);
     else toast("Forwarded");
   };
 

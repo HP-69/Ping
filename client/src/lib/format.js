@@ -73,18 +73,19 @@ const systemText = (m, nameOf) => {
   const be = who === "You" ? "are" : "is";
   switch (kind) {
     case "created": return `${who} created the group “${value}”`;
+    case "joined": return `${who} joined`;
     case "added": return `${who} added ${whom}`;
     case "removed": return `${who} removed ${whom}`;
     case "left": return `${who} left`;
     case "promoted": return `${who} made ${whom} an admin`;
     case "demoted": return `${who} removed ${whom} as an admin`;
     case "renamed": return `${who} changed the group name to “${value}”`;
-    case "description": return `${who} changed the group description`;
-    case "avatar": return `${who} changed the group photo`;
+    case "description": return `${who} changed the description`;
+    case "avatar": return `${who} changed the photo`;
     case "onlyAdminsSend":
       return value === "true" ? `${who} allowed only admins to send messages` : `${who} allowed everyone to send messages`;
     case "onlyAdminsEdit":
-      return value === "true" ? `${who} allowed only admins to edit the group` : `${who} allowed everyone to edit the group`;
+      return value === "true" ? `${who} allowed only admins to edit the info` : `${who} allowed everyone to edit the info`;
     case "disappearing": {
       const option = DISAPPEARING.find((d) => String(d.value) === value);
       return Number(value) ? `${who} set messages to disappear after ${option?.label}` : `${who} turned off disappearing messages`;
@@ -99,6 +100,7 @@ const MEDIA_LABEL = { image: "📷 Photo", video: "🎥 Video", document: "📄 
 export const preview = (m, { nameOf, meId }) => {
   if (!m) return "";
   if (m.deleted) return m.sender === meId ? "You deleted this message" : "This message was deleted";
+  if (m.locked) return "🔒 This message can't be decrypted on this device";
   if (m.system) return systemText(m, nameOf);
   if (m.call) return `📞 ${callText(m.call, m.sender === meId)}`;
   if (m.type === "text") return m.content;

@@ -11,6 +11,7 @@ import env, { corsOrigin } from "./config/env.js";
 import authRoute from "./routes/authRoute.js";
 import chatRoute from "./routes/chatRoute.js";
 import messageRoute from "./routes/messageRoute.js";
+import roomRoute from "./routes/roomRoute.js";
 import statusRoute from "./routes/statusRoute.js";
 import userRoute from "./routes/userRoute.js";
 import { errorHandler } from "./utils/http.js";
@@ -31,12 +32,12 @@ const limiter = (limit, minutes, options = {}) =>
 const contentSecurityPolicy = {
   directives: {
     defaultSrc: ["'self'"],
-    scriptSrc: ["'self'", "https://accounts.google.com/gsi/client"],
-    styleSrc: ["'self'", "'unsafe-inline'", "https://accounts.google.com/gsi/style"],
+    scriptSrc: ["'self'"],
+    styleSrc: ["'self'", "'unsafe-inline'"],
     imgSrc: ["'self'", "data:", "blob:", "https:"],
     mediaSrc: ["'self'", "blob:", "https:"],
-    connectSrc: ["'self'", "ws:", "wss:", "https://accounts.google.com/gsi/"],
-    frameSrc: ["https://accounts.google.com/gsi/"],
+    connectSrc: ["'self'", "ws:", "wss:"],
+    frameSrc: ["'none'"],
     objectSrc: ["'none'"],
     frameAncestors: ["'none'"],
     upgradeInsecureRequests: null,
@@ -51,8 +52,6 @@ export const createApp = () => {
     helmet({
       contentSecurityPolicy,
       crossOriginResourcePolicy: { policy: "cross-origin" },
-      // The Google sign-in popup reports back to this window
-      crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     })
   );
   app.use(compression());
@@ -64,7 +63,6 @@ export const createApp = () => {
   });
   app.get("/api/config", (req, res) => {
     res.json({
-      devLogin: env.devLogin,
       maxFileSize: env.maxFileSize,
       iceServers: env.iceServers,
     });
@@ -85,6 +83,7 @@ export const createApp = () => {
   app.use("/api/auth", authRoute);
   app.use("/api/chats", chatRoute);
   app.use("/api/message", messageRoute);
+  app.use("/api/rooms", roomRoute);
   app.use("/api/status", statusRoute);
   app.use("/api/users", userRoute);
   app.use("/api", (req, res) => res.status(404).json({ msg: "Not found" }));

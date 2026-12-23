@@ -1,14 +1,16 @@
 import { useCallback, useMemo, useState } from "react";
-import { ArrowLeft, BellOff, Info, MoreVertical, Phone, Search, Timer, Trash2, Video, X } from "lucide-react";
+import { ArrowLeft, BellOff, Info, Link, Lock, MoreVertical, Phone, Search, Timer, Trash2, Video, X } from "lucide-react";
 import Avatar from "@/components/common/Avatar";
 import { confirm } from "@/components/common/confirm";
 import IconButton from "@/components/common/IconButton";
 import Menu from "@/components/common/Menu";
 import { fileSize, lastSeen } from "@/lib/format";
+import { copyRoomLink } from "@/lib/rooms";
 import {
   clearChat, deleteChat, deleteForEveryone, deleteForMe, openChatWith, selectChat, setBlocked,
 } from "@/state/engine";
 import { startCall } from "@/state/call";
+import { isEncrypted } from "@/state/keys";
 import { attempt, chatAvatar, chatTitle, isMuted, nameOf, otherId, setState, toast, useMe, useStore } from "@/state/store";
 import AttachmentPreview from "./AttachmentPreview";
 import Composer from "./Composer";
@@ -19,6 +21,8 @@ import MessageList from "./MessageList";
 
 const NONE = {};
 const EMPTY = [];
+// Encrypting happens in memory, all at once
+const MAX_ENCRYPTED_FILE = 200 * 1024 * 1024;
 
 function Subtitle({ chat }) {
   const users = useStore((s) => s.users);
@@ -32,7 +36,8 @@ function Subtitle({ chat }) {
   }
   if (chat.isGroup) {
     const names = chat.participants.filter((id) => id !== me._id).map((id) => users[id]?.displayName || "Someone").sort();
-    return [...names, "You"].join(", ");
+    const online = chat.participants.filter((id) => id !== me._id && users[id]?.isActive).length;
+    return `${online ? `${online + 1} online · ` : ""}${[...names, "You"].join(", ")}`;
   }
   const id = otherId(chat, me._id);
   return id === me._id ? "Message yourself" : lastSeen(users[id]);
@@ -40,7 +45,9 @@ function Subtitle({ chat }) {
 
 export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
   const users = useStore((s) => s.users);
-  const maxFileSize = useStore((s) => s.config.maxFileSize);
+  const encrypted = isEncrypted(chat);
+  const serverLimit = useStore((s) => s.config.maxFileSize);
+  const maxFileSize = encrypted ? Math.min(serverLimit, MAX_ENCRYPTED_FILE) : serverLimit;
   const loaded = useStore((s) => s.messages[chat._id]?.list || EMPTY);
   const me = useMe();
   const [replyTo, setReplyTo] = useState(null);
@@ -126,6 +133,7 @@ export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
           <span className="min-w-0">
             <span className="flex items-center gap-1.5">
               <span className="truncate font-semibold">{title}</span>
+              {encrypted && <Lock className="w-3.5 h-3.5 text-brand shrink-0" aria-label="End-to-end encrypted" />}
               {isMuted(chat) && <BellOff className="w-3.5 h-3.5 text-dim shrink-0" aria-label="Muted" />}
               {chat.disappearing > 0 && <Timer className="w-3.5 h-3.5 text-dim shrink-0" aria-label="Disappearing messages on" />}
             </span>
@@ -142,7 +150,8 @@ export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
         <Menu
           trigger={<IconButton icon={MoreVertical} label="Chat menu" />}
           items={[
-            { label: chat.isGroup ? "Group info" : "Contact info", icon: Info, onSelect: onInfo },
+            { label: chat.room ? "Room info" : chat.isGroup ? "Group info" : "Contact info", icon: Info, onSelect: onInfo },
+            chat.room && { label: "Copy invite link", icon: Link, onSelect: () => copyRoomLink(chat) },
             { label: "Search", icon: Search, onSelect: onSearch },
             { label: "Close chat", icon: X, onSelect: () => selectChat(null) },
             {
@@ -160,6 +169,12 @@ export default function ChatWindow({ chat, infoOpen, onInfo, onSearch }) {
         />
       </header>
 
+      {chat.room && chat.participants.length === 1 && (
+        <div className="px-4 py-2.5 bg-bar border-b border-line flex items-center gap-3 text-sm z-10">
+          <span className="flex-1">You&apos;re the only one here. Invite someone!</span>
+          <button type="button" onClick={() => copyRoomLink(chat)} className="text-brand font-medium shrink-0">Copy invite link</button>
+        </div>
+      )}
       <MessageList chat={chat} firstUnreadCount={firstUnreadCount} actions={actions} />
 
       {blocked ? (

@@ -1,19 +1,21 @@
 import { memo, useState } from "react";
 import {
-  Ban, ChevronDown, Copy, CornerUpLeft, Download, FileText, Forward, Info, Pencil, Phone, Play,
+  Ban, ChevronDown, Copy, CornerUpLeft, FileText, Forward, Info, Lock, LockOpen, Pencil, Phone, Play,
   RotateCw, SmilePlus, Star, Trash2, Video, X,
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import Avatar from "@/components/common/Avatar";
 import EmojiPicker from "@/components/common/EmojiPicker";
 import { menuClass, MenuItems } from "@/components/common/Menu";
 import RichText from "@/components/common/RichText";
-import { downloadUrl, mediaUrl } from "@/lib/api";
 import { QUICK_REACTIONS } from "@/lib/emoji";
+import { useFileUrl } from "@/lib/files";
 import { duration, fileSize, preview, time } from "@/lib/format";
 import { cancelSend, localPreview, react, retrySend, star } from "@/state/engine";
 import { attempt, nameOf, toast, useMe, useStore, useUser } from "@/state/store";
 import { cn } from "@/lib/utils";
 import AudioPlayer from "./AudioPlayer";
+import DownloadButton from "./DownloadButton";
 import Quote from "./Quote";
 import Ticks from "./Ticks";
 
@@ -40,7 +42,10 @@ const Progress = ({ value, onCancel }) => (
 
 function Media({ m, onOpen }) {
   const progress = useStore((s) => s.progress[m.clientId]);
-  const src = localPreview(m) || mediaUrl(m.file.url);
+  const own = localPreview(m);
+  // Encrypted videos and documents are only fetched once they are opened
+  const fetched = useFileUrl(m.file, !own && ["image", "audio"].includes(m.type));
+  const src = own || fetched;
   const uploading = m.status === "pending";
   const { file } = m;
 
@@ -51,7 +56,7 @@ function Media({ m, onOpen }) {
         <button type="button" onClick={() => onOpen(m)} aria-label={`Open ${m.type}`} className="block w-full h-full">
           {m.type === "image" ? (
             <img src={src} alt={m.content || "Photo"} loading="lazy" className="w-full h-full object-cover" />
-          ) : (
+          ) : src && (
             <video src={`${src}#t=0.1`} preload="metadata" muted playsInline className="w-full h-full object-cover pointer-events-none" />
           )}
           {m.type === "video" && !uploading && (
@@ -88,7 +93,7 @@ function Media({ m, onOpen }) {
       {uploading ? (
         <button type="button" aria-label="Cancel upload" onClick={() => cancelSend(m)} className="p-1.5"><X className="w-5 h-5" /></button>
       ) : (
-        <a href={file.url ? downloadUrl(file) : src} download={file.name} aria-label={`Download ${file.name}`} className="p-1.5"><Download className="w-5 h-5" /></a>
+        file.url && <DownloadButton file={file} className="p-1.5" />
       )}
     </div>
   );
@@ -146,7 +151,7 @@ function MessageBubble({ m, chat, first, actions }) {
     );
   }
 
-  const plain = !m.deleted && !m.call;
+  const plain = !m.deleted && !m.call && !m.locked;
   const items = local
     ? [
         m.status === "failed" && { label: "Try again", icon: RotateCw, onSelect: () => retrySend(m) },
@@ -181,7 +186,7 @@ function MessageBubble({ m, chat, first, actions }) {
       <div className={cn("group/msg flex gap-2 max-w-[88%] md:max-w-[70%]", mine ? "self-end" : "self-start")}>
         {chat.isGroup && !mine && (
           <span className="w-7 shrink-0">
-            {first && <img src={mediaUrl(sender?.avatar) || "/default-avatar.jpeg"} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-[32%] object-cover" />}
+            {first && <Avatar src={sender?.avatar} name={sender?.displayName} size={28} />}
           </span>
         )}
         <div className="flex flex-col min-w-0">
@@ -212,12 +217,15 @@ function MessageBubble({ m, chat, first, actions }) {
             )}
             {media && <Media m={m} onOpen={actions.openMedia} />}
             {m.call && <CallCard m={m} mine={mine} />}
-            {m.deleted ? (
+            {m.locked ? (
+              <p className="flex items-center gap-1.5 text-sm italic opacity-65"><Lock className="w-4 h-4 shrink-0" />This message can&apos;t be decrypted on this device</p>
+            ) : m.deleted ? (
               <p className="flex items-center gap-1.5 text-sm italic opacity-65"><Ban className="w-4 h-4" />{preview(m, { nameOf, meId: me._id })}</p>
             ) : (
               m.content && <div className={cn(visual && "px-1.5 pt-1.5")}><RichText text={m.content} /></div>
             )}
             <div className={cn("flex items-center justify-end gap-1 text-[11px] opacity-75 leading-none mt-1", visual && "px-1.5 pb-1")}>
+              {m.exposed && <LockOpen className="w-3 h-3" aria-label="Not end-to-end encrypted" />}
               {m.starred && <Star className="w-3 h-3 fill-current" aria-label="Starred" />}
               {m.editedAt && !m.deleted && <span>Edited</span>}
               <span>{time(m.createdAt)}</span>

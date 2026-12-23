@@ -13,7 +13,6 @@ export const startServer = async () => {
     NODE_ENV: "test",
     MONGO_URI: mongo.getUri("ping_test"),
     JWT_SECRET: "test-secret",
-    ENABLE_DEV_LOGIN: "true",
     MAX_FILE_SIZE_MB: "5",
   });
   const { connectDB, disconnectDB } = await import("../config/db.js");

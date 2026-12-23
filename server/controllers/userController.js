@@ -1,10 +1,10 @@
 import User from "../models/User.js";
 import { releaseFile } from "../services/media.js";
-import { broadcastUser, privateUser, publicUser } from "../services/users.js";
+import { broadcastUser, cleanPublicKey, knownIds, privateUser, publicUser } from "../services/users.js";
 import { escapeRegex, HttpError, requireId, text } from "../utils/http.js";
 
 const PUBLIC_FIELDS =
-  "userName displayName avatar bio lastSeen createdAt blocked privacy";
+  "userName displayName avatar bio lastSeen createdAt publicKey blocked privacy";
 
 const save = async (userId, update) => {
   const user = await User.findByIdAndUpdate(userId, update, {
@@ -12,7 +12,7 @@ const save = async (userId, update) => {
     runValidators: true,
   }).lean();
   if (!user) throw new HttpError(404, "User not found");
-  broadcastUser(user);
+  await broadcastUser(user);
   return user;
 };
 
@@ -72,6 +72,20 @@ export const updatePrivacy = async (req, res) => {
   res.json(privateUser(await save(req.userId, { $set: changes })));
 };
 
+// For sessions that started before Ping had encryption
+export const setPublicKey = async (req, res) => {
+  const publicKey = cleanPublicKey(req.body?.publicKey);
+  if (!publicKey) throw new HttpError(400, "Invalid key");
+  const user = await User.findOneAndUpdate(
+    { _id: req.userId, publicKey: null },
+    { $set: { publicKey } },
+    { returnDocument: "after" }
+  ).lean();
+  if (!user) throw new HttpError(409, "This person already has a key");
+  await broadcastUser(user);
+  res.json(privateUser(user));
+};
+
 export const setBlocked = async (req, res) => {
   const target = requireId(req.params.userId, "user ID");
   if (target === req.userId) throw new HttpError(400, "You cannot block yourself");
@@ -87,7 +101,7 @@ export const searchUsers = async (req, res) => {
   if (!q) return res.json([]);
   const pattern = { $regex: escapeRegex(q), $options: "i" };
   const users = await User.find({
-    _id: { $ne: req.userId },
+    _id: { $in: [...(await knownIds(req.userId))].filter((id) => id !== req.userId) },
     $or: [{ userName: pattern }, { displayName: pattern }],
   })
     .select(PUBLIC_FIELDS)
@@ -96,7 +110,11 @@ export const searchUsers = async (req, res) => {
   res.json(users.map((u) => publicUser(u, req.userId)));
 };
 
-export const getAllUsers = async (req, res) => {
-  const users = await User.find({}).select(PUBLIC_FIELDS).sort({ displayName: 1 }).lean();
+// Anyone can join Ping, so you only get to see the people you share a chat with
+export const getUsers = async (req, res) => {
+  const users = await User.find({ _id: { $in: [...(await knownIds(req.userId))] } })
+    .select(PUBLIC_FIELDS)
+    .sort({ displayName: 1 })
+    .lean();
   res.json(users.map((u) => publicUser(u, req.userId)));
 };

@@ -69,7 +69,7 @@ function Profile() {
   );
 }
 
-export default function SettingsPanel({ onSignOut }) {
+export default function SettingsPanel({ onLeave }) {
   const me = useMe();
   const users = useStore((s) => s.users);
   const prefs = usePrefs();
@@ -92,10 +92,10 @@ export default function SettingsPanel({ onSignOut }) {
         <Profile />
         <Section title="Privacy">
           <Switch label="Show when I'm online" hint="Includes your last seen time" checked={me.privacy.lastSeen !== "nobody"} onChange={(on) => attempt(updatePrivacy({ lastSeen: on ? "everyone" : "nobody" }))} />
-          <Switch label="Read receipts" hint="If off, you won't see others' either. Groups always show them." checked={me.privacy.readReceipts !== false} onChange={(on) => attempt(updatePrivacy({ readReceipts: on }))} />
+          <Switch label="Read receipts" hint="If off, you won't see others' either. Rooms and groups always show them." checked={me.privacy.readReceipts !== false} onChange={(on) => attempt(updatePrivacy({ readReceipts: on }))} />
           {me.blocked.length > 0 && <h3 className="px-5 pt-3 text-xs text-dim">Blocked contacts</h3>}
           {me.blocked.map((id) => (
-            <Row key={id} avatar={<Avatar src={users[id]?.avatar} size={36} />} title={users[id]?.displayName || "Someone"} onClick={() => attempt(setBlocked(id, false))} end={<span className="text-sm text-brand">Unblock</span>} />
+            <Row key={id} avatar={<Avatar src={users[id]?.avatar} name={users[id]?.displayName} size={36} />} title={users[id]?.displayName || "Someone"} onClick={() => attempt(setBlocked(id, false))} end={<span className="text-sm text-brand">Unblock</span>} />
           ))}
         </Section>
         <Section title="Notifications">
@@ -110,10 +110,10 @@ export default function SettingsPanel({ onSignOut }) {
         <div className="border-t border-line p-3">
           <button
             type="button"
-            onClick={() => confirm({ title: "Sign out?", body: "Messages saved on this device are removed. They stay in your account.", actions: [{ label: "Sign out", danger: true, run: onSignOut }] })}
+            onClick={() => confirm({ title: "Leave Ping?", body: "You leave every room, and your private chats can't be opened again. There is no account to come back to: next time you start fresh.", actions: [{ label: "Leave Ping", danger: true, run: onLeave }] })}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-danger text-sm hover:bg-bar"
           >
-            <LogOut className="w-5 h-5" /> Sign out
+            <LogOut className="w-5 h-5" /> Leave Ping
           </button>
         </div>
       </div>

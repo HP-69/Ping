@@ -3,6 +3,7 @@ import Message from "../models/Message.js";
 import User from "../models/User.js";
 import { HttpError, oid } from "../utils/http.js";
 import { emitToUser } from "../realtime/hub.js";
+import { isSealed } from "../utils/sealed.js";
 import { releaseFile, signFile } from "./media.js";
 
 const DUPLICATE_KEY = 11000;
@@ -65,7 +66,8 @@ export const snapshotForReply = (m) => ({
   messageId: m._id,
   sender: m.sender,
   type: m.type,
-  content: (m.content || "").slice(0, 300),
+  // Half a ciphertext cannot be decrypted
+  content: isSealed(m.content) ? m.content : (m.content || "").slice(0, 300),
   file: m.file || undefined,
 });
 
