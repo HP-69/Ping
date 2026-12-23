@@ -10,11 +10,12 @@
 
 | | |
 | :--- | :--- |
-| **Join a room** | Type a name and a room, or open an invite link. A new room name opens a new room |
+| **Join a room** | Type a name and a room, open an invite link, or pick one from the room list |
+| **Create a room** | Open to anyone who knows its name, or end-to-end encrypted and by invite link only |
 | **Message** | Reply, react, edit, forward, star, search, and send messages that disappear |
 | **Share** | Photos, video, audio, documents, camera shots and voice messages |
 | **Call** | One-to-one voice and video over WebRTC |
-| **Go private** | One-to-one chats and invite-only groups with people from your rooms |
+| **Go private** | End-to-end encrypted one-to-one chats, and groups only you can add people to |
 | **Run a room** | Admins, permissions, and per-person delivery and read receipts |
 | **Post a status** | Text, photo or video that vanishes after 24 hours |
 | **Stay in control** | Block, mute, archive, pin, privacy settings, light and dark themes |
@@ -46,13 +47,15 @@ If MongoDB isn't already running, start it with `docker compose up -d`. Then:
 pnpm dev
 ```
 
-Open <http://localhost:5173> pick a name and join a room. To try a conversation, join the same room under a second name in a private window.
+Open <http://localhost:5173> pick a name and create a room. To try a conversation, join the same room under a second name in a private window.
 
 ## Names and rooms
 
 - **You are a guest.** Joining creates an identity that lives in that browser until you choose **Leave Ping** or the session ends (`JWT_EXPIRES_IN`). It can't be recovered or moved to another device.
 - **Names aren't verified.** Ping only refuses a name that someone online in the room is already using.
-- **Rooms are open.** Anyone who knows a room's name or has its link (`/?room=lobby`) can join. Use a hard-to-guess name, or a private group, for anything sensitive.
+- **Open rooms are open.** Anyone who knows the name or has the link (`/?room=lobby`) can join. They only appear in the public room list if an admin turns that on.
+- **Encrypted rooms need the link.** Knowing the name is not enough.
+- **Empty rooms are deleted**, with their messages and files, when the last person leaves. Guests whose session ended are removed from their rooms.
 - **You see messages from the moment you join**, not the ones before.
 - **The first person in a room is its admin.** An admin can remove someone, but that person can come back.
 
@@ -116,15 +119,35 @@ Each message gets an ID on the device that wrote it, so a retry never creates a 
 
 | Path | Contents |
 | :--- | :--- |
-| `client/src/state` | Store, sync, calls, notifications |
+| `client/src/state` | Store, sync, encryption keys, calls, notifications |
+| `client/src/lib/crypto.js` | The encryption itself |
 | `client/src/components` | Screens, chat view, Pingy |
 | `server/services` | Messages, chats, rooms, media, expiry |
 | `server/realtime` | Sockets, presence, call signalling |
 | `server/controllers`, `server/routes` | REST API |
 
-## Privacy
+## Encryption and privacy
 
-Messages are **not** end-to-end encrypted: whoever runs the server can read them. Media links are signed, but anyone given a link can open it. You can only see and contact people you share a room or chat with.
+| Chat | Who can read it |
+| :--- | :--- |
+| Encrypted room | People with the invite link |
+| One-to-one chat | The two of you |
+| Open room, private group, status | Members, and whoever runs the server |
+
+Encryption happens in the browser with Web Crypto (AES-256-GCM), so it needs HTTPS or localhost. A lock next to a chat's name shows that it is on.
+
+- **Encrypted rooms** use a random secret that sits after the `#` in the invite link. Browsers never send that part to the server. The server only stores a hash of a token derived from it, to check that people joining have the link.
+- **One-to-one chats** use a key agreed between both browsers (ECDH P-256). Compare the safety code in the contact info to be sure nobody swapped the keys. Ping refuses to send if someone's key ever changes.
+- **Files** each get their own key, which travels inside the encrypted message. Encrypted chats take files up to 200 MB.
+
+What encryption does **not** cover:
+
+- The server still sees who talks to whom, when, how much, what kind of file it is, reactions, and the names and descriptions of rooms.
+- Keys never rotate. Someone removed from an encrypted room who kept the link can come back, and a leaked key opens older messages too.
+- The server delivers the app itself, so you have to trust it to send honest code.
+- This has not been audited. Don't rely on it where lives or livelihoods are at stake.
+
+Links to files in open rooms are signed, but anyone given such a link can open it. You can only see and contact people you share a room or chat with.
 
 ## Tests
 
