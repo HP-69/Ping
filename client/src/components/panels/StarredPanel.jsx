@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
 import { listTime, preview } from "@/lib/format";
-import { selectChat } from "@/state/engine";
+import { fetchMessages, selectChat } from "@/state/engine";
 import { attempt, chatTitle, nameOf, useMe, useStore } from "@/state/store";
 import PanelHeader, { Row } from "./PanelHeader";
 
@@ -11,7 +10,7 @@ export default function StarredPanel() {
   const me = useMe();
   const [list, setList] = useState(null);
   useEffect(() => {
-    attempt(api("GET", "/message/starred")).then((found) => setList(found || []));
+    attempt(fetchMessages("/message/starred")).then((found) => setList(found || []));
   }, []);
   return (
     <>

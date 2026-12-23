@@ -8,9 +8,8 @@ import IconButton from "@/components/common/IconButton";
 import Menu from "@/components/common/Menu";
 import SearchField from "@/components/common/SearchField";
 import Ticks from "@/components/chat/Ticks";
-import { api } from "@/lib/api";
 import { listTime, preview } from "@/lib/format";
-import { deleteChat, openChatWith, removeMember, selectChat, setChatState } from "@/state/engine";
+import { deleteChat, openChatWith, removeMember, searchEverywhere, selectChat, setChatState } from "@/state/engine";
 import { attempt, chatAvatar, chatTitle, isMuted, nameOf, otherId, useMe, useStore } from "@/state/store";
 import { cn } from "@/lib/utils";
 import PanelHeader, { Row } from "./PanelHeader";
@@ -152,7 +151,7 @@ export default function ChatsPanel({ archived = false, onNew, onArchived, onBack
     if (q.length < 2) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const list = await api("GET", `/message/search?q=${encodeURIComponent(q)}`).catch(() => []);
+      const list = await searchEverywhere(q).catch(() => []);
       if (!cancelled) setHits({ q, list });
     }, 250);
     return () => {

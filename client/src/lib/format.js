@@ -100,6 +100,7 @@ const MEDIA_LABEL = { image: "📷 Photo", video: "🎥 Video", document: "📄 
 export const preview = (m, { nameOf, meId }) => {
   if (!m) return "";
   if (m.deleted) return m.sender === meId ? "You deleted this message" : "This message was deleted";
+  if (m.locked) return "🔒 This message can't be decrypted on this device";
   if (m.system) return systemText(m, nameOf);
   if (m.call) return `📞 ${callText(m.call, m.sender === meId)}`;
   if (m.type === "text") return m.content;

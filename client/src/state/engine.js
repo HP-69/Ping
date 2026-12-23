@@ -1,8 +1,11 @@
 import localforage from "localforage";
 import { io } from "socket.io-client";
-import { api, API, setSession, upload } from "../lib/api";
+import { api, API, ApiError, setSession, upload } from "../lib/api";
+import { isSealed, seal, sealFile, unseal } from "../lib/crypto";
+import { fetchFile, forgetFiles } from "../lib/files";
 import { preview } from "../lib/format";
 import { attachCalls, dropCall } from "./call";
+import { ensureIdentity, forgetKeys, isEncrypted, keyFor, roomRequest, saveRoomSecret } from "./keys";
 import { playIncoming, showNotification } from "./notify";
 import {
   chatAvatar,
@@ -61,6 +64,56 @@ const loadOutbox = async (prefix) => {
   return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 };
 
+/* ================= encryption ================= */
+
+const contextOf = (chatId, sender) => `${chatId}|${sender}`;
+
+const openContent = async (chat, m) => {
+  try {
+    const { text, file } = await unseal(await keyFor(chat), contextOf(chat._id, m.sender), m.content);
+    return { ...m, content: text || "", file: m.file && file ? { ...file, url: m.file.url } : null, sealed: true };
+  } catch {
+    return { ...m, content: "", file: null, locked: true };
+  }
+};
+
+// Turns a message as the server stores it into one the app can show. Everything
+// that comes from the server passes through here before it reaches the state.
+const openMessage = async (m, chat) => {
+  if (!m || !chat || !isEncrypted(chat)) return m;
+  let open = m;
+  if (isSealed(m.content)) open = await openContent(chat, m);
+  // Readable by the server: written before both sides had keys, or slipped in
+  else if (!m.system && !m.call && !m.deleted) open = { ...m, exposed: true };
+  if (isSealed(m.replyTo?.content)) open = { ...open, replyTo: await openContent(chat, m.replyTo) };
+  return open;
+};
+const openMessages = (list, chats = getState().chats) =>
+  Promise.all(list.map((m) => openMessage(m, chats[m.chatId])));
+const openChat = async (chat) => {
+  await meetPeople(chat);
+  return { ...chat, lastMessage: await openMessage(chat.lastMessage, chat) };
+};
+
+// Any list of messages from the server, ready to show
+export const fetchMessages = async (path) => openMessages(await api("GET", path));
+
+// The key to send with, or null in a chat that is not encrypted
+const chatKey = async (chat) => {
+  await meetPeople(chat);
+  const { users } = getState();
+  // Never mistake someone we know nothing about for someone without a key
+  if (!chat.isGroup && chat.participants.some((id) => !users[id])) {
+    throw new ApiError("Can't reach Ping. Check your connection.");
+  }
+  return permanent(keyFor(chat));
+};
+// Unlike a lost connection, a missing key does not get better by trying again
+const permanent = (promise) =>
+  promise.catch((err) => {
+    throw new ApiError(err.message, 400);
+  });
+
 /* ================= message bookkeeping ================= */
 
 const order = (a, b) =>
@@ -105,7 +158,7 @@ const putChat = (chat) =>
 const refreshChat = async (chatId) => {
   const current = session;
   try {
-    const chat = await api("GET", `/chats/${chatId}`);
+    const chat = await openChat(await api("GET", `/chats/${chatId}`));
     if (current === session) putChat(chat);
   } catch {
     // The next sync will bring it
@@ -198,6 +251,7 @@ const onNewMessage = async (m) => {
       return chat && { chats: { ...s.chats, [m.chatId]: { ...chat, unreadCount: chat.unreadCount + 1 } } };
     });
   }
+  m = await openMessage(m, getState().chats[m.chatId]);
   applyMessage(m);
   if (repeat || m.sender === me._id || m.type === "system") return;
 
@@ -274,8 +328,10 @@ const sync = async () => {
       loadUsers(),
       loadStatuses(),
     ]);
+    const opened = await Promise.all(data.chats.map(openChat));
+    const chats = byId(opened);
+    data.messages = await openMessages(data.messages, chats);
     if (current !== session) return;
-    const chats = byId(data.chats);
     setState((s) => {
       const removed = new Set(data.removed);
       const changed = Map.groupBy(data.messages, (m) => m.chatId);
@@ -331,6 +387,16 @@ const connect = (token) => {
     reconnectionDelayMax: 5000,
   });
   const on = (event, fn) => socket.on(event, fn);
+  // Decrypting takes a moment. Events about messages wait for each other, so
+  // that, say, a receipt never overtakes the message it is about.
+  const current = session;
+  let queue = Promise.resolve();
+  const inOrder = (event, fn) =>
+    on(event, (payload) => {
+      queue = queue
+        .then(() => current === session && fn(payload))
+        .catch((err) => console.error(`${event}:`, err));
+    });
 
   on("connect", () => {
     setState({ connected: true });
@@ -344,21 +410,22 @@ const connect = (token) => {
     if (!socket.active) setTimeout(() => socket?.connect(), 3000);
   });
 
-  on("message:new", onNewMessage);
-  on("message:update", applyMessage);
-  on("message:removed", ({ chatId, ids }) => removeMessages(chatId, ids));
-  on("receipt", onReceipt);
+  inOrder("message:new", onNewMessage);
+  inOrder("message:update", async (m) => applyMessage(await openMessage(m, getState().chats[m.chatId])));
+  inOrder("message:removed", ({ chatId, ids }) => removeMessages(chatId, ids));
+  inOrder("receipt", onReceipt);
   on("typing", ({ chatId, userId, state }) => setTyping(chatId, userId, state));
-  on("chat:upsert", (chat) => {
-    putChat(chat);
+  inOrder("chat:upsert", async (chat) => {
+    const open = await openChat(chat);
+    if (current !== session) return;
+    putChat(open);
     persist();
-    meetPeople(chat);
   });
-  on("chat:removed", ({ chatId }) => {
+  inOrder("chat:removed", ({ chatId }) => {
     dropChat(chatId);
     persist();
   });
-  on("chat:read", ({ chatId, unreadCount }) =>
+  inOrder("chat:read", ({ chatId, unreadCount }) =>
     setState((s) => {
       const chat = s.chats[chatId];
       return chat && { chats: { ...s.chats, [chatId]: { ...chat, unreadCount, markedUnread: false } } };
@@ -406,6 +473,8 @@ export const startEngine = async ({ token, user, roomId = null, signOut }) => {
   } catch {
     // No IndexedDB (private browsing): start empty
   }
+  // Without a key, one-to-one chats still work, only unencrypted
+  await ensureIdentity().catch((err) => console.warn("Encryption key:", err.message));
   if (current !== session) return;
   connect(token);
   window.addEventListener("focus", onAttention);
@@ -421,6 +490,7 @@ export const stopEngine = () => {
   window.removeEventListener("focus", onAttention);
   document.removeEventListener("visibilitychange", onAttention);
   setSession({ token: null, onExpired: null });
+  forgetFiles();
   resetState();
 };
 
@@ -429,6 +499,7 @@ export const forgetDevice = async () => {
   clearTimeout(saveTimer);
   saveTimer = null;
   userKey = "";
+  forgetKeys();
   await db.clear().catch(() => {});
 };
 
@@ -449,28 +520,39 @@ export const selectChat = (chatId, messageId = null) => {
   onAttention();
 };
 
-export const openChatWith = async (userId) => {
+const directChat = async (userId) => {
   const { chats, me } = getState();
   const existing = Object.values(chats).find(
     (c) =>
       !c.isGroup &&
       (userId === me._id ? c.participants.length === 1 : c.participants.includes(userId))
   );
-  const chat = existing || (await api("POST", "/chats", { userId }));
-  if (!existing) putChat(chat);
+  return existing || saveChat(api("POST", "/chats", { userId }));
+};
+export const openChatWith = async (userId) => {
+  const chat = await directChat(userId);
   selectChat(chat._id);
   return chat;
 };
 
 const saveChat = async (request) => {
-  const chat = await request;
+  const chat = await openChat(await request);
   putChat(chat);
   return chat;
 };
 
+// `room` is { room, secret } from an invite, plus { create, description, listed } for a new one
 export const joinRoom = async (room) => {
-  const chat = await api("POST", "/chats/join", { room });
-  await meetPeople(chat);
+  const joined = await api("POST", "/chats/join", await roomRequest(room));
+  if (room.secret) saveRoomSecret(joined._id, room.secret);
+  const chat = await openChat(joined);
+  // Messages seen before we had the secret can be opened now
+  if (room.secret) {
+    setState((s) => {
+      const { [chat._id]: _locked, ...messages } = s.messages;
+      return { messages };
+    });
+  }
   putChat(chat);
   selectChat(chat._id);
   return chat;
@@ -509,7 +591,8 @@ const fetchPage = async (chatId, query) => {
   loading.add(chatId);
   const current = session;
   try {
-    const { messages, hasMore } = await api("GET", `/message/${chatId}?${query}`);
+    const { messages: found, hasMore } = await api("GET", `/message/${chatId}?${query}`);
+    const messages = await openMessages(found);
     if (current !== session) return;
     setState((s) => {
       const existing = s.messages[chatId]?.list || [];
@@ -547,6 +630,33 @@ export const ensureMessage = async (chatId, messageId) => {
   await fetchPage(chatId, `limit=${PAGE}&until=${messageId}${before}`);
 };
 
+// The server cannot search or sort through an encrypted chat, so we do it here
+const HISTORY_PAGES = 20;
+export const loadHistory = async (chatId) => {
+  const all = [];
+  for (let page = 0, before = ""; page < HISTORY_PAGES; page++) {
+    const { messages, hasMore } = await api("GET", `/message/${chatId}?limit=100${before}`);
+    all.unshift(...(await openMessages(messages)));
+    if (!hasMore) break;
+    before = `&before=${messages[0]._id}`;
+  }
+  return all.filter((m) => !m.deleted && !m.system && !m.call).reverse();
+};
+
+export const matches = (m, q) =>
+  !m.deleted && !m.system && !m.call && `${m.content}\n${m.file?.name || ""}`.toLowerCase().includes(q.toLowerCase());
+
+// Across all chats: the server covers readable ones, and what is loaded here covers the rest
+export const searchEverywhere = async (q) => {
+  const found = await fetchMessages(`/message/search?q=${encodeURIComponent(q)}`);
+  const { chats, messages } = getState();
+  const known = new Set(found.map((m) => m._id));
+  const local = Object.entries(messages)
+    .filter(([id]) => chats[id] && isEncrypted(chats[id]))
+    .flatMap(([, { list }]) => list.filter((m) => !known.has(m._id) && matches(m, q)));
+  return [...found, ...local].sort((a, b) => order(b, a)).slice(0, 100);
+};
+
 const previews = new Map(); // clientId -> object URL, so sent media does not flicker
 export const localPreview = (item) => {
   if (item.blob && !previews.has(item.clientId)) {
@@ -555,7 +665,7 @@ export const localPreview = (item) => {
   return previews.get(item.clientId);
 };
 
-export const send = (chatId, { content = "", file = null, type = "text", meta = {}, replyTo = null }) => {
+export const send = (chatId, { content = "", file = null, type = "text", meta = {}, replyTo = null, forwarded = false }) => {
   const { me } = getState();
   const item = {
     _id: null,
@@ -573,6 +683,7 @@ export const send = (chatId, { content = "", file = null, type = "text", meta = 
       content: replyTo.content,
       file: replyTo.file,
     },
+    forwarded,
     reactions: [],
     createdAt: new Date().toISOString(),
     status: "pending",
@@ -587,19 +698,34 @@ const patchOutbox = (clientId, patch) =>
   setState((s) => ({ outbox: s.outbox.map((m) => (m.clientId === clientId ? { ...m, ...patch } : m)) }));
 
 const aborts = new Map();
-const deliver = (item) => {
+const deliver = async (item) => {
   const replyTo = item.replyTo?.messageId;
+  const { chatId, clientId, forwarded } = item;
+  const chat = getState().chats[chatId];
+  if (!chat) throw new ApiError("You are not in this chat any more", 404);
+  const key = await chatKey(chat);
+  const sealed = (value) => seal(key, contextOf(chatId, item.sender), value);
   if (!item.blob) {
-    return api("POST", `/message/${item.chatId}`, { content: item.content, clientId: item.clientId, replyTo });
+    const content = key ? await sealed({ text: item.content }) : item.content;
+    return api("POST", `/message/${chatId}`, { content, clientId, replyTo, forwarded });
   }
   const form = new FormData();
-  const { name, voice, waveform, width, height, duration } = item.file;
-  const fields = {
-    type: item.type, content: item.content, clientId: item.clientId, name, replyTo, voice, width, height, duration,
-    waveform: waveform && JSON.stringify(waveform),
-  };
+  let { blob } = item;
+  let fields;
+  if (key) {
+    const secret = await permanent(sealFile(blob));
+    blob = secret.blob;
+    const file = { ...item.file, key: secret.key, iv: secret.iv };
+    // The server only learns the kind of file and roughly how big it is
+    fields = { content: await sealed({ text: item.content, file }), name: "encrypted" };
+  } else {
+    const { name, voice, waveform, width, height, duration } = item.file;
+    fields = { content: item.content, name, voice, width, height, duration, waveform: waveform && JSON.stringify(waveform) };
+  }
+  Object.assign(fields, { type: item.type, clientId, replyTo, forwarded });
+  if (!getState().outbox.some((o) => o.clientId === clientId)) throw new ApiError("Cancelled", -1);
   for (const [key, value] of Object.entries(fields)) if (value) form.append(key, value);
-  form.append("file", item.blob, "upload");
+  form.append("file", blob, "upload");
   const abort = new AbortController();
   aborts.set(item.clientId, abort);
   let shown = 0;
@@ -625,7 +751,7 @@ const flush = async (chatId) => {
       const item = getState().outbox.find((m) => m.chatId === chatId && m.status === "pending");
       if (!item || current !== session) return;
       try {
-        const saved = await deliver(item);
+        const saved = await openMessage(await deliver(item), getState().chats[chatId]);
         if (current !== session) return;
         applyMessage(saved);
         dropFromOutbox(item.clientId);
@@ -656,8 +782,20 @@ export const cancelSend = (item) => {
 };
 
 const messagePath = (m) => `/message/${m.chatId}/${m._id}`;
-const change = async (request) => applyMessage(await request);
-export const editMessage = (m, content) => change(api("PATCH", messagePath(m), { content }));
+const change = async (request) => {
+  const m = await request;
+  applyMessage(await openMessage(m, getState().chats[m.chatId]));
+};
+export const editMessage = async (m, text) => {
+  const key = await chatKey(getState().chats[m.chatId]);
+  const { url: _url, ...file } = m.file || {};
+  // The file's key lives in the same envelope as the caption. A file sent before
+  // the chat was encrypted has none, and stays as it is.
+  const value = { text, file: m.file?.key ? file : undefined };
+  if (key && m.file && !m.file.key) throw new Error("This was sent before the chat was encrypted, so it can't be edited");
+  const content = key ? await seal(key, contextOf(m.chatId, m.sender), value) : text;
+  await change(api("PATCH", messagePath(m), { content }));
+};
 export const react = (m, emoji) => change(api("PUT", `${messagePath(m)}/reaction`, { emoji }));
 export const star = (m, starred) => change(api("PUT", `${messagePath(m)}/star`, { starred }));
 export const deleteForEveryone = (m) => change(api("DELETE", messagePath(m)));
@@ -665,7 +803,24 @@ export const deleteForMe = async (m) => {
   await api("DELETE", `${messagePath(m)}?scope=me`);
   removeMessages(m.chatId, [m._id]);
 };
-export const forward = (messageIds, chatIds) => api("POST", "/message/forward", { messageIds, chatIds });
+
+// `targets` are { chatId } or { userId }. Every chat has its own key, so anything
+// encrypted on either side is sent again from here instead of copied by the server.
+export const forward = async (m, targets) => {
+  const chats = await Promise.all(targets.map((t) => (t.userId ? directChat(t.userId) : getState().chats[t.chatId])));
+  const resend = chats.filter((c) => m.sealed || isEncrypted(c));
+  const copy = chats.filter((c) => !resend.includes(c)).map((c) => c._id);
+  let file = null;
+  let meta = {};
+  if (resend.length && m.file) {
+    const { url: _url, key: _key, iv: _iv, name, mime, size: _size, ...rest } = m.file;
+    file = new File([await fetchFile(m.file)], name || "file", { type: mime });
+    meta = rest;
+  }
+  if (copy.length) await api("POST", "/message/forward", { messageIds: [m._id], chatIds: copy });
+  for (const c of resend) send(c._id, { content: m.content, file, type: m.type, meta, forwarded: true });
+  return chats;
+};
 
 let typingSent = { key: "", at: 0 };
 export const sendTyping = (chatId, state) => {
@@ -702,5 +857,11 @@ export const viewStatus = (status) => {
   if (status.viewed) return;
   api("PUT", `/status/${status._id}/view`).catch(() => {});
 };
-export const replyToStatus = (status, content) => api("POST", `/status/${status._id}/reply`, { content });
+export const replyToStatus = async (status, text) => {
+  // The reply lands in the one-to-one chat, so it is encrypted like one
+  const chat = await directChat(status.user);
+  const key = await chatKey(chat);
+  const content = key ? await seal(key, contextOf(chat._id, getState().me._id), { text }) : text;
+  return api("POST", `/status/${status._id}/reply`, { content });
+};
 export const deleteStatus = (status) => api("DELETE", `/status/${status._id}`);

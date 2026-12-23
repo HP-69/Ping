@@ -1,12 +1,12 @@
 import { nameOf, useMe, useStore } from "@/state/store";
-import { mediaUrl } from "@/lib/api";
+import { useFileUrl } from "@/lib/files";
 import { preview } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export default function Quote({ quote, onClick, className }) {
   const me = useMe();
   useStore((s) => s.users[quote.sender]?.displayName); // re-render when the name changes
-  const thumb = quote.type === "image" && quote.file?.url;
+  const thumb = useFileUrl(quote.type === "image" ? quote.file : null);
   const Tag = onClick ? "button" : "div";
   return (
     <Tag
@@ -22,7 +22,7 @@ export default function Quote({ quote, onClick, className }) {
           {preview(quote, { nameOf, meId: me?._id })}
         </span>
       </span>
-      {thumb && <img src={mediaUrl(thumb)} alt="" className="w-14 object-cover shrink-0" />}
+      {thumb && <img src={thumb} alt="" className="w-14 object-cover shrink-0" />}
     </Tag>
   );
 }
