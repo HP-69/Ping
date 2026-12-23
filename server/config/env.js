@@ -28,9 +28,6 @@ const env = {
   port: parseInt(process.env.PORT, 10) || 5001,
   jwtSecret: process.env.JWT_SECRET || "ping_jwt_secret_dev_key",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
-  googleClientId: process.env.GOOGLE_CLIENT_ID || "",
-  // Password-less test accounts. Opt-in, and never available in production.
-  devLogin: !isProduction && process.env.ENABLE_DEV_LOGIN === "true",
   maxFileSize: (parseInt(process.env.MAX_FILE_SIZE_MB, 10) || 2048) * 1024 * 1024,
   allowedOrigins: origins.length
     ? origins

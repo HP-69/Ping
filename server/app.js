@@ -31,12 +31,12 @@ const limiter = (limit, minutes, options = {}) =>
 const contentSecurityPolicy = {
   directives: {
     defaultSrc: ["'self'"],
-    scriptSrc: ["'self'", "https://accounts.google.com/gsi/client"],
-    styleSrc: ["'self'", "'unsafe-inline'", "https://accounts.google.com/gsi/style"],
+    scriptSrc: ["'self'"],
+    styleSrc: ["'self'", "'unsafe-inline'"],
     imgSrc: ["'self'", "data:", "blob:", "https:"],
     mediaSrc: ["'self'", "blob:", "https:"],
-    connectSrc: ["'self'", "ws:", "wss:", "https://accounts.google.com/gsi/"],
-    frameSrc: ["https://accounts.google.com/gsi/"],
+    connectSrc: ["'self'", "ws:", "wss:"],
+    frameSrc: ["'none'"],
     objectSrc: ["'none'"],
     frameAncestors: ["'none'"],
     upgradeInsecureRequests: null,
@@ -51,8 +51,6 @@ export const createApp = () => {
     helmet({
       contentSecurityPolicy,
       crossOriginResourcePolicy: { policy: "cross-origin" },
-      // The Google sign-in popup reports back to this window
-      crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     })
   );
   app.use(compression());
@@ -64,7 +62,6 @@ export const createApp = () => {
   });
   app.get("/api/config", (req, res) => {
     res.json({
-      devLogin: env.devLogin,
       maxFileSize: env.maxFileSize,
       iceServers: env.iceServers,
     });

@@ -6,7 +6,7 @@ import * as users from "../controllers/userController.js";
 const router = express.Router();
 router.use(auth);
 
-router.get("/", users.getAllUsers);
+router.get("/", users.getUsers);
 router.get("/search", users.searchUsers);
 router.get("/me", users.getMe);
 router.put("/profile", users.updateProfile);

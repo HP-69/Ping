@@ -9,7 +9,7 @@ export const verifyToken = (token) => String(jwt.verify(token, env.jwtSecret).us
 export default function auth(req, res, next) {
   const [scheme, token] = (req.headers.authorization || "").split(" ");
   if (scheme !== "Bearer" || !token) {
-    return res.status(401).json({ msg: "Please sign in" });
+    return res.status(401).json({ msg: "Join a room first" });
   }
   try {
     req.userId = verifyToken(token);

@@ -1,8 +1,22 @@
+import Chat from "../models/Chat.js";
 import User from "../models/User.js";
-import { emitToUsers, getOnlineUserIds, isUserOnline } from "../realtime/hub.js";
+import { emitToUsers, isUserOnline } from "../realtime/hub.js";
 import { signUrl } from "./media.js";
 
 const has = (list, id) => (list || []).some((x) => String(x) === String(id));
+
+// Yourself, everyone who is or was in your chats, and whoever you blocked
+export const knownIds = async (userId) => {
+  const [chats, me] = await Promise.all([
+    Chat.find({ participants: userId }).select("participants state").lean(),
+    User.findById(userId).select("blocked").lean(),
+  ]);
+  return new Set([
+    String(userId),
+    ...chats.flatMap((c) => [...c.participants.map(String), ...Object.keys(c.state || {})]),
+    ...(me?.blocked || []).map(String),
+  ]);
+};
 
 // What `viewerId` is allowed to know about `user`
 export const publicUser = (user, viewerId) => {
@@ -31,11 +45,12 @@ export const privateUser = (user) => ({
 });
 
 // Presence is part of the payload, so each audience is addressed separately
-export const broadcastUser = (user) => {
+export const broadcastUser = async (user) => {
+  const audience = await Chat.distinct("participants", { participants: user._id });
   const allowed = [];
   const restricted = [];
-  for (const id of getOnlineUserIds()) {
-    if (id === String(user._id)) continue;
+  for (const id of audience.map(String)) {
+    if (id === String(user._id) || !isUserOnline(id)) continue;
     (has(user.blocked, id) ? restricted : allowed).push(id);
   }
   emitToUsers(allowed, "user:update", publicUser(user, allowed[0]));
@@ -49,5 +64,5 @@ export const updatePresence = async (userId) => {
     { isActive: isUserOnline(userId), lastSeen: new Date() },
     { returnDocument: "after" }
   ).lean();
-  if (user) broadcastUser(user);
+  if (user) await broadcastUser(user);
 };

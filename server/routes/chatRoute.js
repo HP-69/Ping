@@ -9,6 +9,7 @@ router.use(auth);
 router.get("/", chats.getChats);
 router.post("/", chats.createChat);
 router.post("/group", chats.createGroup);
+router.post("/join", chats.joinRoom);
 router.get("/:chatId", chats.getChat);
 router.patch("/:chatId", chats.updateChat);
 router.delete("/:chatId", chats.deleteChat);

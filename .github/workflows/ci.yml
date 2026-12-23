@@ -43,4 +43,3 @@ jobs:
         env:
           VITE_API_URL: http://localhost:5001
           VITE_SOCKET_URL: http://localhost:5001
-          VITE_GOOGLE_CLIENT_ID: dummy

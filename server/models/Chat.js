@@ -9,6 +9,9 @@ const chatSchema = new mongoose.Schema(
     // Sorted participant ids. Makes concurrent "open chat" requests converge on one chat.
     directKey: String,
 
+    // Normalised name of a public room; private groups do not have one
+    roomKey: String,
+
     isGroup: { type: Boolean, default: false },
     name: { type: String, trim: true, maxlength: 100 },
     description: { type: String, trim: true, maxlength: 2048, default: "" },
@@ -25,7 +28,7 @@ const chatSchema = new mongoose.Schema(
     lastMessageAt: Date,
 
     // Per-member settings keyed by user id:
-    // { joinedAt, clearedAt, hidden, archived, pinnedAt, mutedUntil, markedUnread }
+    // { joinedAt, leftAt, clearedAt, hidden, archived, pinnedAt, mutedUntil, markedUnread }
     state: { type: Mixed, default: {} },
   },
   { timestamps: true, minimize: false }
@@ -35,6 +38,10 @@ chatSchema.index({ participants: 1, updatedAt: -1 });
 chatSchema.index(
   { directKey: 1 },
   { unique: true, partialFilterExpression: { directKey: { $type: "string" } } }
+);
+chatSchema.index(
+  { roomKey: 1 },
+  { unique: true, partialFilterExpression: { roomKey: { $type: "string" } } }
 );
 
 export default mongoose.model("Chat", chatSchema);

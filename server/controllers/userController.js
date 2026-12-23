@@ -1,6 +1,6 @@
 import User from "../models/User.js";
 import { releaseFile } from "../services/media.js";
-import { broadcastUser, privateUser, publicUser } from "../services/users.js";
+import { broadcastUser, knownIds, privateUser, publicUser } from "../services/users.js";
 import { escapeRegex, HttpError, requireId, text } from "../utils/http.js";
 
 const PUBLIC_FIELDS =
@@ -12,7 +12,7 @@ const save = async (userId, update) => {
     runValidators: true,
   }).lean();
   if (!user) throw new HttpError(404, "User not found");
-  broadcastUser(user);
+  await broadcastUser(user);
   return user;
 };
 
@@ -87,7 +87,7 @@ export const searchUsers = async (req, res) => {
   if (!q) return res.json([]);
   const pattern = { $regex: escapeRegex(q), $options: "i" };
   const users = await User.find({
-    _id: { $ne: req.userId },
+    _id: { $in: [...(await knownIds(req.userId))].filter((id) => id !== req.userId) },
     $or: [{ userName: pattern }, { displayName: pattern }],
   })
     .select(PUBLIC_FIELDS)
@@ -96,7 +96,11 @@ export const searchUsers = async (req, res) => {
   res.json(users.map((u) => publicUser(u, req.userId)));
 };
 
-export const getAllUsers = async (req, res) => {
-  const users = await User.find({}).select(PUBLIC_FIELDS).sort({ displayName: 1 }).lean();
+// Anyone can join Ping, so you only get to see the people you share a chat with
+export const getUsers = async (req, res) => {
+  const users = await User.find({ _id: { $in: [...(await knownIds(req.userId))] } })
+    .select(PUBLIC_FIELDS)
+    .sort({ displayName: 1 })
+    .lean();
   res.json(users.map((u) => publicUser(u, req.userId)));
 };
