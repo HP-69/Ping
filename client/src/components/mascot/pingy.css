@@ -1,0 +1,31 @@
+.pingy { overflow: visible; }
+.pingy g, .pingy path { transform-box: fill-box; }
+.pingy-body { transform-origin: 50% 100%; animation: pingy-breathe 3s ease-in-out infinite; }
+.pingy-eyes { transform-origin: center; animation: pingy-blink 4.5s infinite; }
+.pingy-closed { opacity: 0; }
+.pingy-wing { transform-origin: 30% 10%; }
+.pingy-beak-low { transform-origin: 50% 0; transform: scaleY(0.4); }
+.pingy-notes { opacity: 0; }
+
+button:hover > .pingy:not(.is-asleep) .pingy-wing,
+.is-pinging .pingy-wing { animation: pingy-flap 0.18s ease-in-out infinite alternate; }
+.is-pinging .pingy-body { animation: pingy-hop 0.3s ease-out 2; }
+.is-pinging .pingy-beak-low { animation: pingy-beak 0.13s ease-in-out infinite alternate; }
+.is-pinging .pingy-notes { animation: pingy-note 0.8s ease-out; }
+.is-asleep .pingy-eyes { opacity: 0; animation: none; }
+.is-asleep .pingy-closed { opacity: 1; }
+
+@keyframes pingy-breathe { 50% { transform: scale(1.02, 0.97); } }
+@keyframes pingy-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes pingy-flap { to { transform: rotate(28deg); } }
+@keyframes pingy-hop { 40% { transform: translateY(-9px) scale(0.97, 1.04); } }
+@keyframes pingy-beak { to { transform: scaleY(1.2); } }
+@keyframes pingy-note {
+  0% { opacity: 0; transform: translate(-6px, 8px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(8px, -14px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pingy, .pingy * { animation: none !important; }
+}
