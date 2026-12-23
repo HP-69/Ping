@@ -1,5 +1,5 @@
 {
-  "name": "client",
+  "name": "ping-client",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -40,5 +40,16 @@
     "onlyBuiltDependencies": [
       "esbuild"
     ]
-  }
+  },
+  "description": "Ping web client",
+  "author": "Hard Patel (https://github.com/HP-69)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HP-69/Ping.git",
+    "directory": "client"
+  },
+  "bugs": {
+    "url": "https://github.com/HP-69/Ping/issues"
+  },
+  "homepage": "https://github.com/HP-69/Ping#readme"
 }
