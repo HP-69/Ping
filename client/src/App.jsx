@@ -15,7 +15,7 @@ import SearchPanel from "./components/panels/SearchPanel";
 import SettingsPanel from "./components/panels/SettingsPanel";
 import StarredPanel from "./components/panels/StarredPanel";
 import StatusPanel from "./components/status/StatusPanel";
-import { clearInvite, invitedRoom } from "./lib/rooms";
+import { clearInvite, readInvite } from "./lib/rooms";
 import { cn } from "./lib/utils";
 import { forgetDevice, joinRoom, leaveAllRooms, loadConfig, startEngine, stopEngine } from "./state/engine";
 import { setPrefs, usePrefs } from "./state/preferences";
@@ -72,10 +72,10 @@ function Shell({ onLeave }) {
 
   // Opened an invite link while already on Ping
   useEffect(() => {
-    const room = synced && invitedRoom();
-    if (!room) return;
+    const invite = synced && readInvite();
+    if (!invite) return;
     clearInvite();
-    attempt(joinRoom(room));
+    attempt(joinRoom(invite));
   }, [synced]);
 
   const left = {

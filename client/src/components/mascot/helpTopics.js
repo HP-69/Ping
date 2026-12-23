@@ -2,10 +2,17 @@
 export const HELP_TOPICS = [
   {
     id: "room",
-    question: "How do I join a room?",
-    keywords: ["room", "rooms", "join", "invite", "link", "public", "leave"],
+    question: "How do I join or create a room?",
+    keywords: ["room", "rooms", "join", "invite", "link", "public", "leave", "create", "open"],
     answer:
-      "Tap the speech bubble with a plus, then Join a room, and type its name. A new name opens a new room. Copy the invite link from the room's menu to bring friends!",
+      "Tap the speech bubble with a plus, then Join a room or Create a room. Copy the invite link from the room's menu to bring friends!",
+  },
+  {
+    id: "encryption",
+    question: "Who can read my messages?",
+    keywords: ["encrypted", "encryption", "encrypt", "private", "privacy", "secure", "security", "safe", "lock", "read", "end"],
+    answer:
+      "Look for the lock next to a chat's name. It means only the people in the chat can read it: one-to-one chats and encrypted rooms have it. Open rooms and private groups don't.",
   },
   {
     id: "start",

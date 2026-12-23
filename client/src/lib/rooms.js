@@ -1,12 +1,37 @@
+import { roomSecret } from "@/state/keys";
 import { toast } from "@/state/store";
 
-export const roomLink = (chat) => `${window.location.origin}/?room=${encodeURIComponent(chat.room)}`;
+// Browsers never send the part after "#" to a server, so the secret of an
+// encrypted room only reaches people who are given the link.
+export const roomLink = (chat) => {
+  const secret = roomSecret(chat._id);
+  return `${window.location.origin}/?room=${encodeURIComponent(chat.room)}${secret ? `#${secret}` : ""}`;
+};
 
-// The room named in an invite link, if this page was opened from one
-export const invitedRoom = () => new URLSearchParams(window.location.search).get("room")?.trim().slice(0, 40) || "";
+const fromUrl = (url) => ({
+  room: url.searchParams.get("room")?.trim() || "",
+  secret: url.hash.slice(1) || undefined,
+});
+
+// The invite link this page was opened from, if any
+export const readInvite = () => {
+  const invite = fromUrl(new URL(window.location.href));
+  return invite.room ? invite : null;
+};
+
+// People paste whole links where a room name is asked for
+export const parseRoomInput = (text) => {
+  const value = text.trim();
+  if (/^https?:\/\//i.test(value) && URL.canParse(value)) {
+    const invite = fromUrl(new URL(value));
+    if (invite.room) return invite;
+  }
+  return { room: value };
+};
 
 export const clearInvite = () => {
-  if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  const { search, hash, pathname } = window.location;
+  if (search || hash) window.history.replaceState(null, "", pathname);
 };
 
 export const copyRoomLink = async (chat) => {
