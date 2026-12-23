@@ -2,7 +2,7 @@
 
 <h1 align="center">Ping</h1>
 
-<p align="center">Real-time messages, voice notes, calls and groups in the browser.</p>
+<p align="center">Real-time chat: pick a name, join a room, start talking. No sign-up.</p>
 
 <p align="center"><a href="https://github.com/HP-69/Ping/actions/workflows/ci.yml"><img src="https://github.com/HP-69/Ping/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a></p>
 
@@ -10,10 +10,12 @@
 
 | | |
 | :--- | :--- |
+| **Join a room** | Type a name and a room, or open an invite link. A new room name opens a new room |
 | **Message** | Reply, react, edit, forward, star, search, and send messages that disappear |
 | **Share** | Photos, video, audio, documents, camera shots and voice messages |
 | **Call** | One-to-one voice and video over WebRTC |
-| **Group up** | Admins, permissions, and per-person delivery and read receipts |
+| **Go private** | One-to-one chats and invite-only groups with people from your rooms |
+| **Run a room** | Admins, permissions, and per-person delivery and read receipts |
 | **Post a status** | Text, photo or video that vanishes after 24 hours |
 | **Stay in control** | Block, mute, archive, pin, privacy settings, light and dark themes |
 | **Ask Pingy** | A draggable helper bird that answers questions about the app |
@@ -36,10 +38,7 @@ In `server/.env`, set:
 
 ```env
 MONGO_URI=mongodb://127.0.0.1:27017/ping
-ENABLE_DEV_LOGIN=true
 ```
-
-In `client/.env`, leave `VITE_GOOGLE_CLIENT_ID=` empty until you have [set up Google sign-in](#google-sign-in).
 
 If MongoDB isn't already running, start it with `docker compose up -d`. Then:
 
@@ -47,15 +46,15 @@ If MongoDB isn't already running, start it with `docker compose up -d`. Then:
 pnpm dev
 ```
 
-Open <http://localhost:5173> and type any name to sign in. To try a conversation, sign in under a second name in a private window.
+Open <http://localhost:5173> pick a name and join a room. To try a conversation, join the same room under a second name in a private window.
 
-## Google sign-in
+## Names and rooms
 
-Test accounts are disabled in production, so a live site needs Google sign-in.
-
-1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client ID of type **Web application**.
-2. Under **Authorized JavaScript origins**, add `http://localhost:5173`, `http://localhost` and your live address.
-3. Put the same ID in `GOOGLE_CLIENT_ID` (`server/.env`) and `VITE_GOOGLE_CLIENT_ID` (`client/.env`), then restart.
+- **You are a guest.** Joining creates an identity that lives in that browser until you choose **Leave Ping** or the session ends (`JWT_EXPIRES_IN`). It can't be recovered or moved to another device.
+- **Names aren't verified.** Ping only refuses a name that someone online in the room is already using.
+- **Rooms are open.** Anyone who knows a room's name or has its link (`/?room=lobby`) can join. Use a hard-to-guess name, or a private group, for anything sensitive.
+- **You see messages from the moment you join**, not the ones before.
+- **The first person in a room is its admin.** An admin can remove someone, but that person can come back.
 
 ## Settings
 
@@ -65,13 +64,11 @@ Test accounts are disabled in production, so a live site needs Google sign-in.
 | :--- | :--- | :--- |
 | `MONGO_URI` | `mongodb://127.0.0.1:27017/ping` | Local or Atlas connection string |
 | `JWT_SECRET` | development only | Signs sessions and media links. Required in production: `openssl rand -base64 32` |
-| `JWT_EXPIRES_IN` | `7d` | How long a session lasts |
+| `JWT_EXPIRES_IN` | `7d` | How long a guest identity lasts |
 | `NODE_ENV` | `development` | Set to `production` when live |
 | `PORT` | `5001` | API and socket port |
-| `GOOGLE_CLIENT_ID` | empty | Google sign-in |
 | `ALLOWED_ORIGINS` | localhost | Comma-separated sites allowed to connect |
 | `MAX_FILE_SIZE_MB` | `2048` | Largest upload. Files are stored in MongoDB, so mind your storage plan |
-| `ENABLE_DEV_LOGIN` | `false` | Sign in with just a name. Ignored in production |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | empty | Relay for calls between strict networks |
 
 **`client/.env`** (read at build time)
@@ -79,7 +76,6 @@ Test accounts are disabled in production, so a live site needs Google sign-in.
 | Variable | Purpose |
 | :--- | :--- |
 | `VITE_API_URL`, `VITE_SOCKET_URL` | Server address. Leave empty when the server also serves the client |
-| `VITE_GOOGLE_CLIENT_ID` | Same value as `GOOGLE_CLIENT_ID` |
 
 ## Put it online
 
@@ -91,7 +87,7 @@ pnpm build
 NODE_ENV=production pnpm start
 ```
 
-- Set `MONGO_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID` and `ALLOWED_ORIGINS` on the host.
+- Set `MONGO_URI`, `JWT_SECRET` and `ALLOWED_ORIGINS` on the host.
 - Use HTTPS. Browsers block the microphone, camera and calls without it.
 - Run a single server process: presence and calls are kept in memory.
 
@@ -122,13 +118,13 @@ Each message gets an ID on the device that wrote it, so a retry never creates a 
 | :--- | :--- |
 | `client/src/state` | Store, sync, calls, notifications |
 | `client/src/components` | Screens, chat view, Pingy |
-| `server/services` | Messages, chats, media, expiry |
+| `server/services` | Messages, chats, rooms, media, expiry |
 | `server/realtime` | Sockets, presence, call signalling |
 | `server/controllers`, `server/routes` | REST API |
 
 ## Privacy
 
-Messages are **not** end-to-end encrypted: whoever runs the server can read them. Media links are signed, but anyone given a link can open it. Everyone who signs in is listed on everyone else's Chats screen.
+Messages are **not** end-to-end encrypted: whoever runs the server can read them. Media links are signed, but anyone given a link can open it. You can only see and contact people you share a room or chat with.
 
 ## Tests
 
