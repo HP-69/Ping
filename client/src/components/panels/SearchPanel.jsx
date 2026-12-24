@@ -20,6 +20,7 @@ export default function SearchPanel({ chat, onClose }) {
     let cancelled = false;
     const timer = setTimeout(async () => {
       let list = [];
+      let failed = false;
       try {
         if (encrypted) {
           history.current ||= loadHistory(chat._id);
@@ -27,8 +28,9 @@ export default function SearchPanel({ chat, onClose }) {
         } else list = await fetchMessages(`/message/${chat._id}/search?q=${encodeURIComponent(q)}`);
       } catch {
         history.current = null; // try again with the next search
+        failed = true;
       }
-      if (!cancelled) setResult({ q, list });
+      if (!cancelled) setResult({ q, list, failed });
     }, 200);
     return () => {
       cancelled = true;
@@ -56,7 +58,9 @@ export default function SearchPanel({ chat, onClose }) {
             }}
           />
         ))}
-        {q && result.q === q && !list.length && <p className="py-8 text-center text-sm text-dim">No messages found</p>}
+        {q && result.q === q && !list.length && (
+          <p role="status" className="py-8 text-center text-sm text-dim">{result.failed ? "Couldn't search. Check your connection and try again." : "No messages found"}</p>
+        )}
       </div>
     </aside>
   );

@@ -24,6 +24,10 @@ jobs:
         working-directory: ./server
         run: npm install
 
+      - name: Lint backend
+        working-directory: ./server
+        run: npm run lint
+
       - name: Backend tests
         working-directory: ./server
         run: npm test

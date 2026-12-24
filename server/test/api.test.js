@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import mongoose from "mongoose";
 import { io as connect } from "socket.io-client";
 import { client, startServer } from "./helpers.js";
 
@@ -202,6 +203,29 @@ test("uploaded HTML is never rendered and oversized files are refused", async ()
   assert.match(res.headers.get("content-disposition"), /^attachment/);
   const big = await Ana.api("POST", path, fileForm(new Uint8Array(6 * 1024 * 1024), "big", "", { type: "document" }));
   assert.equal(big.status, 413);
+});
+
+test("broken uploads are refused as such and leave no bytes behind", async () => {
+  const { Ana, Ben } = people;
+  const chat = await direct(Ana, Ben);
+  const path = `/api/message/${chat._id}/file`;
+  const stored = () => mongoose.connection.db.collection("uploads.chunks").countDocuments();
+  const before = await stored();
+
+  const disguised = await Ana.api("POST", path, fileForm("<b>hi</b>", "a.png", "text/html", { type: "image" }));
+  assert.equal(disguised.status, 400);
+  const wrongField = new FormData();
+  wrongField.append("nope", new Blob(["x"]), "x");
+  assert.equal((await Ana.api("POST", path, wrongField)).status, 400);
+
+  const head = '--B\r\nContent-Disposition: form-data; name="file"; filename="x"\r\nContent-Type: application/zip\r\n\r\n';
+  const cutOff = await fetch(server.url + path, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${Ana.token}`, "Content-Type": "multipart/form-data; boundary=B" },
+    body: Buffer.concat([Buffer.from(head), Buffer.alloc(600_000)]),
+  });
+  assert.equal(cutOff.status, 400);
+  assert.equal(await stored(), before);
 });
 
 test("groups: roles, membership, history and receipts", async () => {

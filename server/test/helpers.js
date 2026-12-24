@@ -11,7 +11,7 @@ export const startServer = async () => {
   const mongo = await MongoMemoryServer.create(local ? { binary: { systemBinary: local } } : {});
   Object.assign(process.env, {
     NODE_ENV: "test",
-    MONGO_URI: mongo.getUri("ping_test"),
+    MONGODB_URI: mongo.getUri("ping_test"),
     JWT_SECRET: "test-secret",
     MAX_FILE_SIZE_MB: "5",
   });

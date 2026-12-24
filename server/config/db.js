@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import env from "./env.js";
 
 const options = {
   maxPoolSize: 20,
@@ -43,10 +44,9 @@ const prepareIndexes = async () => {
 // Resolves once connected; keeps retrying so a slow or late database never
 // leaves the server permanently stuck. Never logs the URI: it holds a password.
 export const connectDB = async () => {
-  const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/ping";
   while (!closing) {
     try {
-      const { connection } = await mongoose.connect(uri, options);
+      const { connection } = await mongoose.connect(env.mongoUri, options);
       await prepareIndexes();
       ready = true;
       console.log(`[MongoDB] Connected to ${connection.host} (${connection.name})`);

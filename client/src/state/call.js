@@ -98,9 +98,16 @@ export const attachCalls = (s) => {
     if (call?.callId !== callId || !call.local) return;
     stopRinging();
     patch({ phase: "connecting" });
-    const signal = createPeer(call.local);
-    await pc.setLocalDescription();
-    signal({ description: pc.localDescription });
+    try {
+      const signal = createPeer(call.local);
+      await pc.setLocalDescription();
+      signal({ description: pc.localDescription });
+    } catch (err) {
+      if (getState().call?.callId !== callId) return; // hung up meanwhile
+      console.error("Call setup failed:", err);
+      toast("The call could not be started", "error");
+      endCall();
+    }
   });
   s.on("call:signal", onSignal);
   s.on("call:ended", ({ callId, outcome }) => {
