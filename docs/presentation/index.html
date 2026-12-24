@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ping — Interactive Architecture &amp; Workflow Presentation</title>
+<style>
+  :root {
+    --bg: #0b0a14;
+    --panel: rgba(23, 22, 36, 0.78);
+    --panel-solid: #171624;
+    --raised: rgba(41, 38, 63, 0.72);
+    --field: #1e1c30;
+    --line: rgba(160, 140, 255, 0.18);
+    --line-strong: rgba(160, 140, 255, 0.42);
+    --ink: #ecebf5;
+    --dim: #9f9bb8;
+    --brand: #a08cff;
+    --brand-deep: #5a43c8;
+    --cyan: #6fd0f7;
+    --green: #3fb950;
+    --amber: #f28c2e;
+    --red: #f77f8e;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+  #bg-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .orb { position: fixed; border-radius: 50%; filter: blur(90px); opacity: 0.28; pointer-events: none; z-index: 0; animation: drift 18s ease-in-out infinite alternate; }
+  .orb-1 { width: 420px; height: 420px; background: #6b52eb; top: -120px; left: -100px; }
+  .orb-2 { width: 380px; height: 380px; background: #2d8fbb; bottom: -120px; right: -80px; animation-delay: -6s; }
+  .orb-3 { width: 260px; height: 260px; background: #c46a22; top: 42%; right: 24%; opacity: 0.12; animation-delay: -11s; }
+  @keyframes drift {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(40px, -28px) scale(1.1); }
+  }
+
+  .app { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100vh; }
+
+  /* Top chrome */
+  .topbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px;
+    background: rgba(16, 15, 26, 0.72);
+    backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: -0.3px; }
+  .brand svg { width: 28px; height: 28px; }
+  .brand span.sub { font-weight: 500; font-size: 11px; font-family: var(--mono); color: var(--dim); padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; }
+  .tabs { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; padding: 2px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    background: transparent; color: var(--dim); border: 1px solid transparent;
+    padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    white-space: nowrap; cursor: pointer; transition: all 0.2s;
+  }
+  .tab:hover { color: var(--ink); background: rgba(160, 140, 255, 0.08); }
+  .tab.active { color: var(--ink); background: rgba(160, 140, 255, 0.18); border-color: var(--line-strong); }
+  .controls { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    background: var(--raised); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; font-family: var(--mono);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .icon-btn:hover { border-color: var(--line-strong); background: rgba(160, 140, 255, 0.2); }
+  .icon-btn.on { border-color: var(--green); color: var(--green); }
+
+  .progress-wrap { height: 3px; background: rgba(255,255,255,0.06); flex-shrink: 0; }
+  .progress-bar { height: 100%; background: linear-gradient(90deg, var(--brand), var(--cyan), var(--green)); transition: width 0.35s cubic-bezier(.4,0,.2,1); width: 12.5%; }
+
+  /* Stage */
+  .stage { flex: 1; position: relative; overflow: hidden; }
+  .slide {
+    position: absolute; inset: 0; padding: 24px 32px; overflow-y: auto;
+    opacity: 0; transform: translateX(30px) scale(0.99); pointer-events: none;
+    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(.22,1,.36,1);
+    display: flex; flex-direction: column; gap: 18px;
+    max-width: 1280px; margin: 0 auto; width: 100%;
+  }
+  .slide.active { opacity: 1; transform: translateX(0) scale(1); pointer-events: auto; }
+  .slide.prev { transform: translateX(-30px) scale(0.99); }
+
+  .slide-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .eyebrow { font-family: var(--mono); font-size: 11px; color: var(--brand); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 4px; }
+  h1 { font-size: clamp(28px, 4vw, 44px); font-weight: 800; letter-spacing: -1px; background: linear-gradient(90deg, #fff, #c8bcff, #6fd0f7); -webkit-background-clip: text; color: transparent; }
+  h2 { font-size: clamp(20px, 2.5vw, 28px); font-weight: 800; letter-spacing: -0.5px; }
+  p.lead { color: var(--dim); font-size: 14px; line-height: 1.55; max-width: 760px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; backdrop-filter: blur(14px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.32);
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .grid-6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 960px) {
+    .grid-2, .grid-3, .grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .slide { padding: 16px; }
+  }
+
+  .kpi { padding: 14px 16px; border-radius: 14px; background: rgba(31, 28, 53, 0.72); border: 1px solid var(--line); }
+  .kpi .val { font-family: var(--mono); font-size: 26px; font-weight: 800; color: var(--brand); }
+  .kpi .lbl { font-size: 11.5px; color: var(--dim); margin-top: 2px; }
+  .kpi.cyan .val { color: var(--cyan); }
+  .kpi.green .val { color: var(--green); }
+  .kpi.amber .val { color: var(--amber); }
+
+  .btn {
+    background: linear-gradient(135deg, var(--brand-deep), #7561e8);
+    color: #fff; border: 1px solid rgba(255,255,255,0.16);
+    padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: transform 0.12s, filter 0.2s;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:active { transform: scale(0.97); }
+  .btn.sec { background: var(--raised); color: var(--ink); border-color: var(--line); }
+  .btn.green { background: rgba(63, 185, 80, 0.18); color: #7ee787; border-color: rgba(63, 185, 80, 0.45); }
+  .btn.red { background: rgba(247, 127, 142, 0.16); color: var(--red); border-color: rgba(247, 127, 142, 0.4); }
+  .btn.amber { background: rgba(242, 140, 46, 0.18); color: #f7be83; border-color: rgba(242, 140, 46, 0.45); }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  input, select, textarea {
+    background: var(--field); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 9px; padding: 8px 11px; font-size: 12.5px; font-family: var(--mono);
+    outline: none; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand); }
+  label.fld { display: block; font-size: 11px; color: var(--dim); font-family: var(--mono); margin-bottom: 4px; text-transform: uppercase; }
+
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--dim); }
+  .pill.v { color: #c4b8ff; border-color: rgba(160,140,255,0.45); background: rgba(160,140,255,0.12); }
+  .pill.c { color: var(--cyan); border-color: rgba(111,208,247,0.45); background: rgba(111,208,247,0.12); }
+  .pill.g { color: #7ee787; border-color: rgba(63,185,80,0.45); background: rgba(63,185,80,0.12); }
+  .pill.r { color: var(--red); border-color: rgba(247,127,142,0.45); background: rgba(247,127,142,0.12); }
+  .pill.a { color: #f7be83; border-color: rgba(242,140,46,0.45); background: rgba(242,140,46,0.12); }
+
+  .mono { font-family: var(--mono); }
+  .log-box {
+    background: #0e0d19; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; font-family: var(--mono); font-size: 11.5px; line-height: 1.55;
+    max-height: 210px; overflow-y: auto; color: #c9d1d9;
+  }
+  .log-box .ev-ok { color: #7ee787; }
+  .log-box .ev-warn { color: #f7be83; }
+  .log-box .ev-err { color: var(--red); }
+  .log-box .ev-info { color: var(--cyan); }
+
+  /* Hero pipeline */
+  .pipeline { display: flex; align-items: center; gap: 10px; overflow-x: auto; padding: 14px 4px; }
+  .pipe-node {
+    flex: 1; min-width: 150px; background: rgba(31, 28, 53, 0.85); border: 1px solid var(--line-strong);
+    border-radius: 12px; padding: 12px; text-align: center; position: relative;
+  }
+  .pipe-node strong { display: block; font-size: 12.5px; margin-bottom: 3px; }
+  .pipe-node span { font-family: var(--mono); font-size: 10.5px; color: var(--dim); }
+  .pipe-arrow { color: var(--cyan); font-family: var(--mono); font-weight: 700; font-size: 18px; animation: pulseArr 1.6s ease-in-out infinite; }
+  @keyframes pulseArr { 0%,100%{ opacity:0.35; transform:translateX(-2px);} 50%{ opacity:1; transform:translateX(2px);} }
+
+  /* Architecture explorer */
+  .arch-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+  @media (max-width: 960px) { .arch-grid { grid-template-columns: 1fr; } }
+  .arch-layers { display: flex; flex-direction: column; gap: 10px; }
+  .layer-band { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: rgba(20, 19, 34, 0.65); }
+  .layer-band .lt { font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: 0.9px; margin-bottom: 8px; }
+  .node-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .arch-node {
+    padding: 8px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 600;
+    background: var(--field); border: 1px solid var(--line); color: var(--ink);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .arch-node:hover { border-color: var(--brand); }
+  .arch-node.selected { background: rgba(160, 140, 255, 0.26); border-color: var(--brand); box-shadow: 0 0 0 2px rgba(160,140,255,0.22); }
+  .arch-node.linked { border-color: var(--cyan); background: rgba(111, 208, 247, 0.14); color: #d8f3ff; }
+  .arch-node.dimmed { opacity: 0.35; }
+
+  /* Sim items */
+  .msg-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--field); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 12px; font-size: 12.5px; margin-bottom: 8px;
+  }
+  .tick-badge { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .tick-pending { background: rgba(242,140,46,0.16); color: #f7be83; }
+  .tick-sent { background: rgba(159,155,184,0.18); color: var(--dim); }
+  .tick-delivered { background: rgba(236,235,245,0.14); color: var(--ink); }
+  .tick-read { background: rgba(111,208,247,0.2); color: var(--cyan); }
+  .tick-failed { background: rgba(247,127,142,0.2); color: var(--red); }
+
+  /* State machine bar */
+  .state-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .st { padding: 7px 12px; border-radius: 9px; font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line); background: var(--field); color: var(--dim); }
+  .st.now { background: rgba(111,208,247,0.2); border-color: var(--cyan); color: #fff; font-weight: 700; box-shadow: 0 0 18px rgba(111,208,247,0.25); }
+  .st.end { background: rgba(247,127,142,0.18); border-color: var(--red); color: var(--red); font-weight: 700; }
+
+  .code-out {
+    background: #0d0c17; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    font-family: var(--mono); font-size: 11.5px; word-break: break-all; color: #c4b8ff; min-height: 44px;
+  }
+
+  .footer {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 20px; border-top: 1px solid var(--line);
+    background: rgba(16, 15, 26, 0.72); backdrop-filter: blur(14px);
+    font-family: var(--mono); font-size: 11px; color: var(--dim); flex-shrink: 0;
+  }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; user-select: none; }
+  .toggle input { width: auto; accent-color: var(--brand); }
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M46 17q-3-10 5-13-1 6 3 7 3-4 7-3-6 3-6 10z" fill="#7561E8"/>
+        <ellipse cx="50" cy="55" rx="38" ry="39" fill="#9583FF"/>
+        <ellipse cx="54" cy="70" rx="22" ry="21" fill="#E4DEFF"/>
+        <circle cx="42" cy="42" r="6" fill="#1F2C33"/>
+        <circle cx="69" cy="42" r="6" fill="#1F2C33"/>
+        <path d="M46 52q10-9 20 0l-10 9z" fill="#F28C2E"/>
+      </svg>
+      <span>Ping</span>
+      <span class="sub">Interactive Spec</span>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Presentation slides"></nav>
+    <div class="controls">
+      <button class="icon-btn" id="btn-prev" title="Previous (←)">←</button>
+      <button class="icon-btn" id="btn-next" title="Next (→)">→</button>
+      <button class="icon-btn" id="btn-tour" title="Auto-tour (Space)">Tour</button>
+      <button class="icon-btn" id="btn-fs" title="Fullscreen (F)">FS</button>
+    </div>
+  </header>
+  <div class="progress-wrap"><div class="progress-bar" id="progress"></div></div>
+
+  <main class="stage" id="stage">
+    <!-- SLIDE 1: HERO -->
+    <section class="slide active" data-title="1. Overview">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">Real-Time · Guest-First · End-to-End Encrypted</div>
+          <h1>Ping Architecture Walkthrough</h1>
+          <p class="lead">Pick a name, join a room, start talking — no sign-up. Every message gets a device-generated UUID for idempotent retries, seals with Web Crypto AES-256-GCM before leaving the browser, streams media from MongoDB GridFS with HMAC signatures and HTTP 206 byte ranges, and relays WebRTC calls through an in-memory Socket.IO gateway.</p>
+        </div>
+        <span class="pill g">30 / 30 Node tests passing</span>
+      </div>
+
+      <div class="grid-6">
+        <div class="kpi"><div class="val" data-count="46">0</div><div class="lbl">REST endpoints</div></div>
+        <div class="kpi cyan"><div class="val" data-count="25">0</div><div class="lbl">Socket.IO events (7↑ / 18↓)</div></div>
+        <div class="kpi green"><div class="val" data-count="30">0</div><div class="lbl">Integration tests</div></div>
+        <div class="kpi amber"><div class="val" data-count="30">0</div><div class="lbl">Sweeper interval (sec)</div></div>
+        <div class="kpi"><div class="val" data-count="1024">0</div><div class="lbl">Max group members</div></div>
+        <div class="kpi cyan"><div class="val" data-count="2048">0</div><div class="lbl">Default upload MB</div></div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">End-to-End Message Pipeline</div>
+        <div class="pipeline">
+          <div class="pipe-node"><strong>1. IndexedDB Outbox</strong><span>localforage · UUID clientId</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-node"><strong>2. Web Crypto Seal</strong><span>e2e1. · 12B IV + AAD</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-node"><strong>3. Express 5 + JWT</strong><span>1200/min · reqTimeout=0</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-node"><strong>4. MongoDB + GridFS</strong><span>unique chat_client_id</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-node"><strong>5. Socket.IO Hub</strong><span>message:new · receipt</span></div>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <span class="pill v">React 19.3 + Vite 7</span>
+          <span class="pill c">Express 5.3 + Socket.IO 4.8</span>
+          <span class="pill g">Mongoose 9.13 + GridFS</span>
+          <span class="pill a">WebRTC DTLS/SRTP + TURN</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: ARCHITECTURE EXPLORER -->
+    <section class="slide" data-title="2. Architecture">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">Interactive Module Explorer</div>
+          <h2>Click any module to spotlight connections &amp; invariants</h2>
+        </div>
+        <span class="pill v">Single Node process · in-memory presence</span>
+      </div>
+      <div class="arch-grid">
+        <div class="arch-layers" id="arch-layers"></div>
+        <div class="card" id="arch-detail" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: OUTBOX & RECEIPTS SIM -->
+    <section class="slide" data-title="3. Outbox &amp; Receipts">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">Live Simulator · Idempotency &amp; Group Receipts</div>
+          <h2>IndexedDB Outbox, Duplicate Retries &amp; Per-Recipient Ticks</h2>
+        </div>
+        <div class="btn-row">
+          <label class="toggle"><input type="checkbox" id="sim-offline"> Offline mode</label>
+          <label class="toggle"><input type="checkbox" id="sim-group" checked> 3-person group (Ben &amp; Cy)</label>
+          <label class="toggle"><input type="checkbox" id="sim-hide-rr"> Peer hides readReceipts (DM)</label>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <label class="fld" for="sim-msg-input">Compose message (assigned UUID clientId)</label>
+          <div class="btn-row" style="margin-bottom:12px;">
+            <input id="sim-msg-input" value="Hey flock, ready for tonight?" style="flex:1;min-width:180px;">
+            <button class="btn" id="sim-send-btn">Send</button>
+          </div>
+          <div class="btn-row" style="margin-bottom:12px;">
+            <button class="btn sec" id="sim-flush-btn">Reconnect &amp; flushAll()</button>
+            <button class="btn amber" id="sim-dup-btn">Replay last clientId (11000)</button>
+            <button class="btn red" id="sim-clear-msgs">Reset</button>
+          </div>
+          <div id="sim-msg-list"></div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="eyebrow">Simulated Server &amp; Receipt Log</div>
+          <div class="log-box" id="sim-msg-log" style="max-height:280px;flex:1;"></div>
+          <div class="mono" style="font-size:11px;color:var(--dim);">
+            Rule: <code>statusOf()</code> returns <b>read</b> only when <code>recipients.every(id =&gt; readAt[id])</code>; returns <b>delivered</b> when <code>undeliveredTo.length === 0</code>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: ROOMS & VISIBILITY -->
+    <section class="slide" data-title="4. Rooms &amp; Keys">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">Live Simulator · server/services/rooms.js</div>
+          <h2>Room Normalization, Access Hashing &amp; Visibility Boundary</h2>
+        </div>
+        <span class="pill c">NFKC · max 40 chars</span>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <label class="fld" for="room-raw">Raw room name or invite link</label>
+            <input id="room-raw" value="#Book Club">
+          </div>
+          <div>
+            <label class="fld" for="room-user">Guest display name (max 50 chars)</label>
+            <input id="room-user" value="Ana">
+          </div>
+          <div class="btn-row">
+            <label class="toggle"><input type="checkbox" id="room-enc"> Encrypted room (#secret)</label>
+            <label class="toggle"><input type="checkbox" id="room-listed" checked> Listed publicly</label>
+            <label class="toggle"><input type="checkbox" id="room-online-dup"> Same name online in room</label>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="room-join-btn">Simulate POST /api/auth/join</button>
+          </div>
+          <div id="room-preview" class="log-box"></div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="eyebrow">History Visibility Window · visibleFrom()</div>
+          <p style="font-size:13px;color:var(--dim);">Newcomers only see messages strictly after <code>max(joinedAt, clearedAt)</code>. Drag the sliders to see which messages remain visible in MongoDB queries.</p>
+          <div>
+            <label class="fld">joinedAt minute offset: <span id="vis-join-lbl">30</span></label>
+            <input type="range" id="vis-join" min="0" max="60" value="30">
+          </div>
+          <div>
+            <label class="fld">clearedAt minute offset: <span id="vis-clear-lbl">0</span></label>
+            <input type="range" id="vis-clear" min="0" max="60" value="0">
+          </div>
+          <div id="vis-timeline" class="log-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: SYNC & PAGINATION -->
+    <section class="slide" data-title="5. Sync &amp; Paging">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">Live Simulator · GET /api/message/sync</div>
+          <h2>Reconnect Catch-Up Margin &amp; 2000-Message Reset Threshold</h2>
+        </div>
+        <span class="pill v">SYNC_MARGIN_MS = 60,000 ms</span>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <label class="fld">Changed messages since (lastSync − 60s): <span id="sync-count-lbl">142</span></label>
+            <input type="range" id="sync-count" min="0" max="2400" step="10" value="142">
+          </div>
+          <div>
+            <label class="fld">Client cached messages per chat cap: <span id="sync-cap-lbl">50</span></label>
+            <input type="range" id="sync-cap" min="10" max="100" step="10" value="50">
+          </div>
+          <div id="sync-result" class="log-box"></div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="eyebrow">Cursor Pagination &amp; Jump-to-Quote</div>
+          <p style="font-size:13px;color:var(--dim);">Pages walk newest→oldest by <code>{ createdAt: -1, _id: -1 }</code> (limit <code>1..100</code>, default <code>50</code>). <code>?until=id</code> expands <code>max = max(limit, wanted + 10)</code> so jumping to an old quote never leaves a gap.</p>
+          <div class="btn-row">
+            <button class="btn sec" id="pg-load">Load newest (limit=5)</button>
+            <button class="btn sec" id="pg-older">Page older (?before=...)</button>
+            <button class="btn" id="pg-jump">Jump to msg #3 (?until=m3)</button>
+            <button class="btn red" id="pg-reset">Reset</button>
+          </div>
+          <div id="pg-out" class="log-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: WEBRTC CALLS -->
+    <section class="slide" data-title="6. WebRTC Calls">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">Live State Machine · server/realtime/calls.js</div>
+          <h2>1:1 Call Signalling, 45s Ring Timer &amp; Outcome Logging</h2>
+        </div>
+        <span class="pill a">DTLS/SRTP direct · STUN/TURN</span>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="state-pills" id="call-states">
+          <span class="st now" data-s="idle">idle</span>
+          <span>→</span>
+          <span class="st" data-s="outgoing">outgoing (ring 45s)</span>
+          <span>→</span>
+          <span class="st" data-s="connecting">connecting (SDP + ICE)</span>
+          <span>→</span>
+          <span class="st" data-s="active">active (P2P media)</span>
+          <span>→</span>
+          <span class="st" data-s="ended">ended (logged to chat)</span>
+        </div>
+        <div class="btn-row">
+          <select id="call-kind" style="width:140px;">
+            <option value="video">video call</option>
+            <option value="audio">audio call</option>
+          </select>
+          <button class="btn" id="call-start">call:start</button>
+          <button class="btn green" id="call-accept">call:accept</button>
+          <button class="btn amber" id="call-signal">call:signal (SDP/ICE)</button>
+          <button class="btn sec" id="call-elsewhere">accept on 2nd tab</button>
+          <button class="btn red" id="call-busy">peer busy</button>
+          <button class="btn red" id="call-decline">decline / end</button>
+          <button class="btn red" id="call-timeout">45s ring timeout</button>
+        </div>
+        <div id="call-log" class="log-box" style="max-height:240px;"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: SWEEPER, BLOCKING & XSS -->
+    <section class="slide" data-title="7. Sweeper &amp; Safety">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">Fault Injection · Sweeper, Ref-Count &amp; MIME Sandbox</div>
+          <h2>30s Cleanup Loop, GridFS Ref-Counting &amp; Upload Security</h2>
+        </div>
+        <span class="pill r">XSS / Orphan File Protection</span>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="eyebrow">30s Background Sweeper &amp; releaseFile()</div>
+          <div class="btn-row">
+            <label class="toggle"><input type="checkbox" id="sw-fwd" checked> Forwarded copy still references GridFS file</label>
+            <label class="toggle"><input type="checkbox" id="sw-online"> Expired guest still has live socket</label>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="sw-run">Run sweep() + removeExpiredGuests()</button>
+            <button class="btn sec" id="sw-reset">Reset world</button>
+          </div>
+          <div id="sw-log" class="log-box" style="max-height:220px;"></div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="eyebrow">MIME Inline Allow-List Tester (getFile)</div>
+          <label class="fld" for="mime-in">Test uploaded Content-Type</label>
+          <div class="btn-row">
+            <select id="mime-in" style="flex:1;">
+              <option value="image/webp">image/webp</option>
+              <option value="image/svg+xml">image/svg+xml</option>
+              <option value="text/html">text/html</option>
+              <option value="video/mp4">video/mp4</option>
+              <option value="audio/webm;codecs=opus">audio/webm;codecs=opus</option>
+              <option value="application/pdf">application/pdf</option>
+              <option value="application/javascript">application/javascript</option>
+            </select>
+            <label class="toggle"><input type="checkbox" id="mime-dl"> ?download=1</label>
+          </div>
+          <div id="mime-out" class="log-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: LIVE CRYPTO & HMAC INSPECTOR -->
+    <section class="slide" data-title="8. Crypto Inspector">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">Real Algorithms · Offline SHA-256 / HMAC + Web Crypto AES-256-GCM</div>
+          <h2>Live <code>e2e1.</code> Envelope, Safety Code &amp; Signed Media URL Builder</h2>
+        </div>
+        <span class="pill g" id="crypto-mode-pill">Checking Web Crypto…</span>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="grid-2">
+            <div><label class="fld">chatId</label><input id="cr-chat" value="67698b01a2b3c4d5e6f70809"></div>
+            <div><label class="fld">sender</label><input id="cr-sender" value="67698b01a2b3c4d5e6f70801"></div>
+          </div>
+          <div><label class="fld">Plaintext message</label><input id="cr-text" value="Hello from Pingy!"></div>
+          <div class="grid-2">
+            <div><label class="fld">Peer A publicKey (87 chars)</label><input id="cr-pa" value="BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"></div>
+            <div><label class="fld">Peer B publicKey (87 chars)</label><input id="cr-pb" value="CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="cr-seal-btn">Seal e2e1. Envelope &amp; Compute Codes</button>
+          </div>
+          <label class="fld">Sealed Output (prefix + base64url(12B IV + AES-256-GCM + 16B tag))</label>
+          <div class="code-out" id="cr-envelope">Click "Seal" to generate…</div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <label class="fld">AAD Context (additionalData)</label>
+          <div class="code-out" id="cr-aad" style="min-height:34px;color:var(--amber);"></div>
+          <label class="fld">30-Digit ECDH Safety Code (SHA-256([a,b].sort().join(".")))</label>
+          <div class="code-out" id="cr-safety" style="min-height:38px;color:var(--cyan);font-size:15px;font-weight:700;letter-spacing:1px;"></div>
+          <div class="grid-2">
+            <div><label class="fld">GridFS File ID (24 hex)</label><input id="cr-fid" value="507f1f77bcf86cd799439011"></div>
+            <div><label class="fld">JWT_SECRET</label><input id="cr-sec" value="test-secret"></div>
+          </div>
+          <label class="fld">Signed Media URL (HMAC-SHA256("file:" + id), 32-char base64url)</label>
+          <div class="code-out" id="cr-sig" style="min-height:40px;color:#7ee787;"></div>
+          <div class="mono" style="font-size:10.5px;color:var(--dim);">Verified bit-for-bit against <code>server/services/media.js</code> and <code>client/src/lib/crypto.js</code>.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span id="slide-counter">Slide 1 / 8</span>
+    <span>Keys: <b>← / →</b> navigate · <b>Space</b> auto-tour · <b>F</b> fullscreen</span>
+    <span>Ping · Offline Docs Package</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  /* ===== Ambient particle canvas ===== */
+  const canvas = document.getElementById("bg-canvas");
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0;
+  const resize = () => { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; };
+  resize();
+  window.addEventListener("resize", resize);
+  const pts = Array.from({ length: 48 }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35,
+    r: 1 + Math.random() * 1.8,
+  }));
+  const drawBg = () => {
+    ctx.clearRect(0, 0, W, H);
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+      ctx.fillStyle = "rgba(160,140,255,0.45)";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      for (let j = i + 1; j < pts.length; j++) {
+        const q = pts[j];
+        const dx = p.x - q.x, dy = p.y - q.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 130) {
+          ctx.strokeStyle = `rgba(111,208,247,${(1 - d / 130) * 0.12})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(drawBg);
+  };
+  drawBg();
+
+  /* ===== Slide navigation & tour ===== */
+  const slides = [...document.querySelectorAll(".slide")];
+  const tabsEl = document.getElementById("tabs");
+  const progressEl = document.getElementById("progress");
+  const counterEl = document.getElementById("slide-counter");
+  let idx = 0;
+  let tourTimer = null;
+
+  slides.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.className = "tab" + (i === 0 ? " active" : "");
+    b.textContent = s.dataset.title;
+    b.onclick = () => go(i);
+    tabsEl.appendChild(b);
+  });
+  const tabs = [...tabsEl.querySelectorAll(".tab")];
+
+  const go = (next) => {
+    idx = (next + slides.length) % slides.length;
+    slides.forEach((s, i) => {
+      s.classList.toggle("active", i === idx);
+      s.classList.toggle("prev", i < idx);
+    });
+    tabs.forEach((t, i) => t.classList.toggle("active", i === idx));
+    progressEl.style.width = `${((idx + 1) / slides.length) * 100}%`;
+    counterEl.textContent = `Slide ${idx + 1} / ${slides.length}`;
+    tabs[idx].scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  };
+
+  const toggleTour = () => {
+    const btn = document.getElementById("btn-tour");
+    if (tourTimer) { clearInterval(tourTimer); tourTimer = null; btn.classList.remove("on"); btn.textContent = "Tour"; return; }
+    btn.classList.add("on"); btn.textContent = "Stop";
+    tourTimer = setInterval(() => go(idx + 1), 6500);
+  };
+  const toggleFs = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.();
+  };
+
+  document.getElementById("btn-prev").onclick = () => go(idx - 1);
+  document.getElementById("btn-next").onclick = () => go(idx + 1);
+  document.getElementById("btn-tour").onclick = toggleTour;
+  document.getElementById("btn-fs").onclick = toggleFs;
+  window.addEventListener("keydown", (e) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+    if (e.key === "ArrowRight") go(idx + 1);
+    else if (e.key === "ArrowLeft") go(idx - 1);
+    else if (e.key === " ") { e.preventDefault(); toggleTour(); }
+    else if (e.key.toLowerCase() === "f") toggleFs();
+  });
+
+  /* ===== Hero KPI Counters ===== */
+  document.querySelectorAll("[data-count]").forEach((el) => {
+    const target = Number(el.dataset.count);
+    const start = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / 1100);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(target * eased).toLocaleString();
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+
+  /* ===== Slide 2: Interactive Architecture Explorer ===== */
+  const NODES = [
+    { id: "ui", layer: "Browser Client", label: "UI & Pingy", file: "client/src/components/*", links: ["store", "engine"], desc: "React 19 floating-card layout with ChatWindow, Composer, VoiceRecorder, StatusViewer, CallOverlay, and Pingy (15 local help topics, zero backend calls)." },
+    { id: "store", layer: "Browser Client", label: "state/store.js", file: "client/src/state/store.js", links: ["ui", "engine"], desc: "Minimal external store backed by React's useSyncExternalStore. Holds chats, messages, outbox, progress, typing, call state, and toasts (max 4 visible)." },
+    { id: "engine", layer: "Browser Client", label: "state/engine.js", file: "client/src/state/engine.js", links: ["ui", "store", "crypto", "idb", "api", "gw"], desc: "Central client coordinator: serializes Socket.IO events in an inOrder promise queue so receipts never overtake messages, persists cache every 1s (50 msgs/chat), and flushes the IndexedDB outbox strictly in order per chat." },
+    { id: "crypto", layer: "Browser Client", label: "Web Crypto & Keys", file: "client/src/lib/crypto.js + state/keys.js", links: ["engine"], desc: "AES-256-GCM envelopes (e2e1.) with 12B IV + AAD chatId|sender. ECDH P-256 for DMs with TOFU pins in localStorage; HKDF-SHA256 for room keys from URL #fragment." },
+    { id: "idb", layer: "Browser Client", label: "IndexedDB", file: "localforage ('ping')", links: ["engine"], desc: "Persists {uid}:state snapshot (last 50 msgs/chat + lastSync) and durable {uid}:outbox:{clientId} entries with raw media blobs until server confirms." },
+    { id: "api", layer: "Edge & Transport", label: "Express 5 + Helmet", file: "server/app.js", links: ["engine", "routes", "media"], desc: "CSP, CORS, gzip, static dist/ SPA fallback. Rate limits: 1200 req/min on /api (file route exempt) and 60 req/15m on /api/auth. server.requestTimeout = 0 for huge uploads." },
+    { id: "gw", layer: "Edge & Transport", label: "Socket.IO Gateway", file: "server/realtime/gateway.js", links: ["engine", "hub", "calls", "msgs"], desc: "JWT handshake auth, 10s pingInterval / 8s pingTimeout, 1MB maxHttpBufferSize, validated ack wrapper handle(), and 3s offline grace timer to prevent refresh flicker." },
+    { id: "routes", layer: "Domain Services", label: "Routes & Controllers", file: "server/routes/* + controllers/*", links: ["api", "msgs", "chats", "rooms"], desc: "6 route groups (46 endpoints). Validates ObjectIds, enforces requireSealed() on encrypted rooms, and normalizes all errors via utils/http.js." },
+    { id: "msgs", layer: "Domain Services", label: "services/messages.js", file: "server/services/messages.js", links: ["routes", "gw", "hub", "mongo"], desc: "Single write path createMessage(): checks blocking, calculates recipients/undeliveredTo/unreadBy/expiresAt, handles duplicate key 11000 idempotency, prevents lastMessageAt going backwards." },
+    { id: "chats", layer: "Domain Services", label: "services/chats.js", file: "server/services/chats.js", links: ["routes", "mongo", "hub"], desc: "Per-member visibility filter visibleFrom = max(joinedAt, clearedAt), MAX_GROUP_SIZE = 1024, unread aggregation, and per-member state map." },
+    { id: "rooms", layer: "Domain Services", label: "services/rooms.js", file: "server/services/rooms.js", links: ["routes", "mongo", "hub"], desc: "NFKC room key normalization, SHA-256 accessHash for encrypted rooms (never listed), online-only displayName conflict check (409), first joiner becomes admin." },
+    { id: "hub", layer: "Domain Services", label: "realtime/hub.js", file: "server/realtime/hub.js", links: ["gw", "msgs", "chats", "rooms", "calls"], desc: "In-memory Map<userId, Set<socketId>>. Decouples services from gateway; enforces single-process deployment for presence and call state." },
+    { id: "calls", layer: "Domain Services", label: "realtime/calls.js", file: "server/realtime/calls.js", links: ["gw", "hub", "msgs"], desc: "In-memory 1:1 WebRTC signalling map. 45s ring timer, silent block handling, multi-tab elsewhere cancel, and automatic call-log Message creation." },
+    { id: "sweeper", layer: "Domain Services", label: "services/sweeper.js", file: "server/services/sweeper.js", links: ["mongo", "media", "hub"], desc: "Non-overlapping 30s interval (timer.unref()): deletes expired statuses/messages in batches of 500, frees unreferenced GridFS files, removes offline expired guests and >1h empty rooms." },
+    { id: "mongo", layer: "Data & Media", label: "MongoDB (4 Models)", file: "server/config/db.js + models/*", links: ["msgs", "chats", "rooms", "sweeper"], desc: "Pool 2–20, autoIndex: false. Drops obsolete indexes before building chat_client_id, directKey, roomKey, listed, expiresAt, etc." },
+    { id: "media", layer: "Data & Media", label: "GridFS uploads", file: "server/services/media.js + upload.js", links: ["api", "sweeper"], desc: "Multer streams straight to GridFS (zero RAM buffering). Signed with 32-char HMAC-SHA256 verified via timingSafeEqual. Supports HTTP 206 byte ranges and blocks HTML/SVG inline." },
+  ];
+  const layersOrder = ["Browser Client", "Edge & Transport", "Domain Services", "Data & Media"];
+  const archLayers = document.getElementById("arch-layers");
+  const archDetail = document.getElementById("arch-detail");
+
+  const renderArch = (selId) => {
+    const sel = NODES.find((n) => n.id === selId) || NODES[2];
+    const linked = new Set([sel.id, ...sel.links]);
+    archLayers.innerHTML = "";
+    layersOrder.forEach((layer) => {
+      const band = document.createElement("div");
+      band.className = "layer-band";
+      band.innerHTML = `<div class="lt">${layer.toUpperCase()}</div><div class="node-row"></div>`;
+      const row = band.querySelector(".node-row");
+      NODES.filter((n) => n.layer === layer).forEach((n) => {
+        const b = document.createElement("button");
+        b.className = "arch-node" + (n.id === sel.id ? " selected" : linked.has(n.id) ? " linked" : " dimmed");
+        b.textContent = n.label;
+        b.onclick = () => renderArch(n.id);
+        row.appendChild(b);
+      });
+      archLayers.appendChild(band);
+    });
+    const peerNames = sel.links.map((id) => NODES.find((n) => n.id === id)?.label).filter(Boolean);
+    archDetail.innerHTML = `
+      <div class="eyebrow">${sel.layer}</div>
+      <h2 style="font-size:20px;">${sel.label}</h2>
+      <span class="pill c" style="align-self:flex-start;">${sel.file}</span>
+      <p style="font-size:13.5px;line-height:1.6;color:#d6d4e6;">${sel.desc}</p>
+      <div style="margin-top:auto;border-top:1px solid var(--line);padding-top:10px;">
+        <div class="eyebrow" style="margin-bottom:6px;">Connected modules (${peerNames.length})</div>
+        <div class="btn-row">${peerNames.map((name) => `<span class="pill v">${name}</span>`).join("")}</div>
+      </div>`;
+  };
+  renderArch("engine");
+
+  /* ===== Slide 3: Outbox & Receipts Simulator ===== */
+  let simMsgs = [];
+  let seq = 1;
+  const simLog = document.getElementById("sim-msg-log");
+  const simList = document.getElementById("sim-msg-list");
+  const addLog = (el, cls, txt) => {
+    const line = document.createElement("div");
+    line.className = cls;
+    line.textContent = `[${new Date().toLocaleTimeString()}] ${txt}`;
+    el.prepend(line);
+  };
+  const computeStatus = (m) => {
+    if (m.state === "pending" || m.state === "failed") return m.state;
+    if (m.recipients.every((r) => m.readAt[r])) return "read";
+    return m.undeliveredTo.length ? "sent" : "delivered";
+  };
+  const renderSimMsgs = () => {
+    simList.innerHTML = simMsgs.length ? "" : `<div class="mono" style="font-size:12px;color:var(--dim);">Outbox empty. Send a message!</div>`;
+    simMsgs.forEach((m) => {
+      const st = computeStatus(m);
+      const row = document.createElement("div");
+      row.className = "msg-card";
+      const btns = st === "pending" ? `<button class="btn sec" style="padding:4px 8px;font-size:11px;" disabled>queued</button>` :
+        m.recipients.map((r) => {
+          const d = m.deliveredAt[r], rd = m.readAt[r];
+          if (!d) return `<button class="btn sec" style="padding:4px 8px;font-size:11px;" data-act="del" data-id="${m.clientId}" data-r="${r}">${r}: deliver</button>`;
+          if (!rd) return `<button class="btn green" style="padding:4px 8px;font-size:11px;" data-act="read" data-id="${m.clientId}" data-r="${r}">${r}: read</button>`;
+          return `<span class="pill c">${r} ✓✓</span>`;
+        }).join("");
+      row.innerHTML = `<div style="min-width:0;flex:1;">
+        <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.text}</div>
+        <div class="mono" style="font-size:10px;color:var(--dim);">clientId: ${m.clientId} · undeliveredTo:[${m.undeliveredTo.join(",")}]</div>
+      </div>
+      <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+        <span class="tick-badge tick-${st}">${st}</span>${btns}
+      </div>`;
+      simList.appendChild(row);
+    });
+    simList.querySelectorAll("button[data-act]").forEach((b) => {
+      b.onclick = () => {
+        const m = simMsgs.find((x) => x.clientId === b.dataset.id);
+        const r = b.dataset.r;
+        const hideRR = document.getElementById("sim-hide-rr").checked && m.recipients.length === 1;
+        if (b.dataset.act === "del") {
+          m.undeliveredTo = m.undeliveredTo.filter((x) => x !== r);
+          m.deliveredAt[r] = true;
+          addLog(simLog, "ev-info", `socket "delivered" from ${r} → ${m.clientId}`);
+        } else {
+          if (hideRR) {
+            addLog(simLog, "ev-warn", `${r} has privacy.readReceipts=false → pulled unreadBy, NO readAt emitted`);
+          } else {
+            m.readAt[r] = true;
+            addLog(simLog, "ev-ok", `socket "read" from ${r} → status=${computeStatus(m)}`);
+          }
+        }
+        renderSimMsgs();
+      };
+    });
+  };
+  const deliverSim = (m) => {
+    const offline = document.getElementById("sim-offline").checked;
+    if (offline) { m.state = "pending"; addLog(simLog, "ev-warn", `OFFLINE → queued in IndexedDB outbox (${m.clientId})`); return; }
+    m.state = "stored";
+    addLog(simLog, "ev-ok", `POST 201 Created → _id=m${seq++} (clientId=${m.clientId})`);
+  };
+  document.getElementById("sim-send-btn").onclick = () => {
+    const txt = document.getElementById("sim-msg-input").value.trim() || "Ping!";
+    const recs = document.getElementById("sim-group").checked ? ["Ben", "Cy"] : ["Ben"];
+    const m = { clientId: `uuid-${Math.random().toString(16).slice(2, 8)}`, text: txt, recipients: recs, undeliveredTo: [...recs], deliveredAt: {}, readAt: {}, state: "pending" };
+    simMsgs.unshift(m);
+    deliverSim(m);
+    renderSimMsgs();
+  };
+  document.getElementById("sim-flush-btn").onclick = () => {
+    document.getElementById("sim-offline").checked = false;
+    simMsgs.filter((m) => m.state === "pending").reverse().forEach(deliverSim);
+    renderSimMsgs();
+  };
+  document.getElementById("sim-dup-btn").onclick = () => {
+    const last = simMsgs[0];
+    if (!last) return addLog(simLog, "ev-warn", "Send a message first to replay its clientId.");
+    addLog(simLog, "ev-info", `Duplicate key 11000 on chat_client_id (${last.clientId}) → returned existing message (HTTP 200, created: false)`);
+  };
+  document.getElementById("sim-clear-msgs").onclick = () => { simMsgs = []; simLog.innerHTML = ""; renderSimMsgs(); };
+  renderSimMsgs();
+
+  /* ===== Slide 4: Rooms & Visibility ===== */
+  const evalRoom = () => {
+    let raw = document.getElementById("room-raw").value.trim();
+    if (/^https?:\/\//i.test(raw)) {
+      try { const u = new URL(raw); raw = u.searchParams.get("room") || raw; } catch {}
+    }
+    const name = raw.normalize("NFKC").replace(/^#+\s*/, "").slice(0, 40);
+    const key = name.toLowerCase().replace(/\s+/g, "-");
+    const valid = /^[\p{L}\p{M}\p{N}_-]+$/u.test(key);
+    const enc = document.getElementById("room-enc").checked;
+    const reqListed = document.getElementById("room-listed").checked;
+    const dup = document.getElementById("room-online-dup").checked;
+    const user = document.getElementById("room-user").value.trim();
+    const out = document.getElementById("room-preview");
+    if (!user) { out.innerHTML = `<div class="ev-err">400 Bad Request: Pick a name</div>`; return; }
+    if (!key || !valid) { out.innerHTML = `<div class="ev-err">400 Bad Request: Room names can use letters, numbers, spaces, - and _</div>`; return; }
+    if (dup) { out.innerHTML = `<div class="ev-err">409 Conflict: Someone called ${user} is already online in "${key}".</div>`; return; }
+    out.innerHTML = `
+      <div class="ev-ok">201 Created · Guest identity provisioned</div>
+      <div>normalized name : "${name}"</div>
+      <div>roomKey         : "${key}" (unique partial index)</div>
+      <div>encrypted       : ${enc} ${enc ? "(accessHash stored; #secret stays in browser)" : ""}</div>
+      <div>listed          : ${reqListed && !enc} ${enc && reqListed ? "(forced false for encrypted rooms!)" : ""}</div>
+      <div class="ev-info">invite URL      : /?room=${encodeURIComponent(key)}${enc ? "#&lt;43-char-secret&gt;" : ""}</div>`;
+  };
+  document.getElementById("room-join-btn").onclick = evalRoom;
+  ["room-raw", "room-user", "room-enc", "room-listed", "room-online-dup"].forEach((id) => document.getElementById(id).addEventListener("input", evalRoom));
+  evalRoom();
+
+  const visMsgs = [
+    { t: 10, who: "Ana", txt: "Welcome earlier" },
+    { t: 25, who: "Ben", txt: "Before you joined" },
+    { t: 31, who: "Ana", txt: "System: You joined (joinedAt - 1ms)" },
+    { t: 42, who: "Cy", txt: "Fresh message" },
+    { t: 55, who: "Ben", txt: "Latest message" },
+  ];
+  const renderVis = () => {
+    const j = Number(document.getElementById("vis-join").value);
+    const c = Number(document.getElementById("vis-clear").value);
+    document.getElementById("vis-join-lbl").textContent = j;
+    document.getElementById("vis-clear-lbl").textContent = c;
+    const vf = Math.max(j, c);
+    document.getElementById("vis-timeline").innerHTML = `<div class="ev-info" style="margin-bottom:6px;">visibleFrom = max(${j}, ${c}) = <b>t=${vf}</b> (strictly &gt; ${vf})</div>` +
+      visMsgs.map((m) => `<div class="${m.t > vf ? "ev-ok" : "ev-err"}">${m.t > vf ? "VISIBLE" : "HIDDEN "} · t=${m.t} · ${m.who}: ${m.txt}</div>`).join("");
+  };
+  document.getElementById("vis-join").oninput = renderVis;
+  document.getElementById("vis-clear").oninput = renderVis;
+  renderVis();
+
+  /* ===== Slide 5: Sync & Pagination ===== */
+  const renderSync = () => {
+    const n = Number(document.getElementById("sync-count").value);
+    const cap = Number(document.getElementById("sync-cap").value);
+    document.getElementById("sync-count-lbl").textContent = n;
+    document.getElementById("sync-cap-lbl").textContent = cap;
+    const reset = n > 2000;
+    document.getElementById("sync-result").innerHTML = `
+      <div class="${reset ? "ev-warn" : "ev-ok"}">reset: ${reset}  (server queries LIMIT + 1 = 2001 docs)</div>
+      <div>Query window : updatedAt &gt;= (lastSync − 60,000 ms)</div>
+      <div>Action       : ${reset ? "Drop cached history and re-page active chat cleanly." : `Merge ${n} deltas into cache via updatedAt comparison (no holes).`}</div>
+      <div class="ev-info">After persist: keep last ${cap} messages/chat in IndexedDB.</div>`;
+  };
+  document.getElementById("sync-count").oninput = renderSync;
+  document.getElementById("sync-cap").oninput = renderSync;
+  renderSync();
+
+  const totalDb = Array.from({ length: 18 }, (_, i) => `m${i + 1}`);
+  let loaded = [];
+  const pgOut = document.getElementById("pg-out");
+  const showPg = (note) => {
+    const oldest = loaded[0];
+    const hasMore = loaded.length < totalDb.length && oldest !== "m1";
+    pgOut.innerHTML = `<div class="ev-info">${note}</div><div>hasMore: ${hasMore} · loaded (${loaded.length}/${totalDb.length}):</div><div class="ev-ok">[${loaded.join(", ")}]</div>`;
+  };
+  document.getElementById("pg-load").onclick = () => { loaded = totalDb.slice(-5); showPg("GET /api/message/:chatId?limit=5"); };
+  document.getElementById("pg-older").onclick = () => {
+    if (!loaded.length) return showPg("Load newest first.");
+    const firstIdx = totalDb.indexOf(loaded[0]);
+    if (firstIdx <= 0) return showPg("Reached start of chat.");
+    loaded = [...totalDb.slice(Math.max(0, firstIdx - 5), firstIdx), ...loaded];
+    showPg(`GET ?limit=5&before=${totalDb[firstIdx]}`);
+  };
+  document.getElementById("pg-jump").onclick = () => {
+    const targetIdx = totalDb.indexOf("m3");
+    const want = totalDb.length - targetIdx;
+    const max = Math.max(5, want + 10);
+    loaded = totalDb.slice(Math.max(0, totalDb.length - max));
+    showPg(`GET ?limit=5&until=m3 → max = max(5, ${want}+10) = ${max}`);
+  };
+  document.getElementById("pg-reset").onclick = () => { loaded = []; pgOut.innerHTML = "Click 'Load newest' to start paging."; };
+  document.getElementById("pg-reset").click();
+
+  /* ===== Slide 6: WebRTC Calls ===== */
+  let callState = "idle";
+  const callLog = document.getElementById("call-log");
+  const setCallState = (s, msg, cls = "ev-info") => {
+    callState = s;
+    document.querySelectorAll("#call-states .st").forEach((el) => {
+      el.classList.toggle("now", el.dataset.s === s && s !== "ended");
+      el.classList.toggle("end", el.dataset.s === s && s === "ended");
+    });
+    if (msg) addLog(callLog, cls, msg);
+  };
+  document.getElementById("call-start").onclick = () => {
+    const k = document.getElementById("call-kind").value;
+    setCallState("outgoing", `call:start { kind:"${k}" } → UUID assigned, 45s ring timer armed, call:incoming sent`, "ev-ok");
+  };
+  document.getElementById("call-accept").onclick = () => {
+    if (callState !== "outgoing") return addLog(callLog, "ev-warn", "Start a call first.");
+    setCallState("connecting", "call:accept → ring timer cleared, answeredAt set, call:accepted relayed to caller", "ev-info");
+  };
+  document.getElementById("call-signal").onclick = () => {
+    if (callState !== "connecting") return addLog(callLog, "ev-warn", "Accept the call before relaying SDP/ICE.");
+    setCallState("active", "call:signal (offer/answer/ICE) → direct DTLS/SRTP peer connection ACTIVE", "ev-ok");
+  };
+  document.getElementById("call-elsewhere").onclick = () => setCallState("ended", 'call:ended { outcome: "elsewhere" } on sibling tab', "ev-warn");
+  document.getElementById("call-busy").onclick = () => setCallState("ended", 'call:ended { outcome: "busy" } → logged { type: "call", duration: 0 }', "ev-err");
+  document.getElementById("call-decline").onclick = () => {
+    const out = callState === "active" ? "completed" : "declined";
+    setCallState("ended", `call:end → outcome="${out}", createMessage({ type: "call", outcome: "${out}" })`, "ev-warn");
+  };
+  document.getElementById("call-timeout").onclick = () => setCallState("ended", '45,000ms timer fired → outcome="missed" logged to chat', "ev-err");
+
+  /* ===== Slide 7: Sweeper & MIME ===== */
+  const swLog = document.getElementById("sw-log");
+  document.getElementById("sw-run").onclick = () => {
+    const fwd = document.getElementById("sw-fwd").checked;
+    const online = document.getElementById("sw-online").checked;
+    addLog(swLog, "ev-ok", "sweep(): deleted expired Status (batch ≤500) + expired disappearing Message (batch ≤500).");
+    addLog(swLog, fwd ? "ev-warn" : "ev-ok", fwd ? "releaseFile(): skipped GridFS delete — forwarded copy still references file!" : "releaseFile(): 0 references remain — GridFS bytes deleted.");
+    addLog(swLog, online ? "ev-info" : "ev-warn", online ? "removeExpiredGuests(): guest still online in hub — skipped." : "removeExpiredGuests(): offline past JWT_EXPIRES_IN — removed from rooms & marked expiredAt.");
+    addLog(swLog, "ev-info", "Checked unused empty rooms created > 1h ago.");
+  };
+  document.getElementById("sw-reset").onclick = () => { swLog.innerHTML = ""; };
+
+  const INLINE = /^(image\/(jpeg|png|gif|webp|avif|bmp)|video\/[\w.+-]+|audio\/[\w.+-]+|application\/pdf)$/;
+  const evalMime = () => {
+    const raw = document.getElementById("mime-in").value;
+    const dl = document.getElementById("mime-dl").checked;
+    const clean = raw.split(";")[0].toLowerCase();
+    const ok = INLINE.test(clean);
+    const disp = ok && !dl ? "inline" : "attachment";
+    document.getElementById("mime-out").innerHTML = `
+      <div class="${ok ? "ev-ok" : "ev-err"}">Allowed inline: ${ok}</div>
+      <div>Content-Type        : ${ok ? clean : "application/octet-stream"}</div>
+      <div>Content-Disposition : ${disp}; filename*=UTF-8''...</div>
+      <div>CSP                 : default-src 'none'; style-src 'unsafe-inline'; sandbox</div>
+      <div>Cache-Control       : private, max-age=31536000, immutable, no-transform</div>`;
+  };
+  document.getElementById("mime-in").onchange = evalMime;
+  document.getElementById("mime-dl").onchange = evalMime;
+  evalMime();
+
+  /* ===== Slide 8: Real Pure-JS SHA-256 + HMAC-SHA256 + Web Crypto ===== */
+  const sha256Bytes = (msg) => {
+    const K = [
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ];
+    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const l = msg.length;
+    const bitLen = l * 8;
+    const padded = new Uint8Array(Math.ceil((l + 9) / 64) * 64);
+    padded.set(msg);
+    padded[l] = 0x80;
+    const dv = new DataView(padded.buffer);
+    dv.setUint32(padded.length - 8, Math.floor(bitLen / 0x100000000), false);
+    dv.setUint32(padded.length - 4, bitLen >>> 0, false);
+    const rrot = (x, n) => (x >>> n) | (x << (32 - n));
+    const W = new Uint32Array(64);
+    for (let i = 0; i < padded.length; i += 64) {
+      for (let t = 0; t < 16; t++) W[t] = dv.getUint32(i + t * 4, false);
+      for (let t = 16; t < 64; t++) {
+        const s0 = rrot(W[t-15],7) ^ rrot(W[t-15],18) ^ (W[t-15] >>> 3);
+        const s1 = rrot(W[t-2],17) ^ rrot(W[t-2],19) ^ (W[t-2] >>> 10);
+        W[t] = (W[t-16] + s0 + W[t-7] + s1) >>> 0;
+      }
+      let [a,b,c,d,e,f,g,h] = H;
+      for (let t = 0; t < 64; t++) {
+        const S1 = rrot(e,6) ^ rrot(e,11) ^ rrot(e,25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
+        const S0 = rrot(a,2) ^ rrot(a,13) ^ rrot(a,22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+      H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+    }
+    const out = new Uint8Array(32);
+    const obv = new DataView(out.buffer);
+    H.forEach((v, i) => obv.setUint32(i * 4, v, false));
+    return out;
+  };
+  const enc = new TextEncoder();
+  const toB64Url = (bytes) => {
+    let s = "";
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  };
+  const hmacSha256 = (keyStr, msgStr) => {
+    let key = enc.encode(keyStr);
+    if (key.length > 64) key = sha256Bytes(key);
+    const ipad = new Uint8Array(64 + enc.encode(msgStr).length);
+    const opad = new Uint8Array(64 + 32);
+    for (let i = 0; i < 64; i++) {
+      const k = i < key.length ? key[i] : 0;
+      ipad[i] = k ^ 0x36;
+      opad[i] = k ^ 0x5c;
+    }
+    ipad.set(enc.encode(msgStr), 64);
+    opad.set(sha256Bytes(ipad), 64);
+    return sha256Bytes(opad);
+  };
+  const computeSafety = (a, b) => {
+    const hash = new DataView(sha256Bytes(enc.encode([a, b].sort().join("."))).buffer);
+    return Array.from({ length: 6 }, (_, i) => String(hash.getUint32(i * 4, false) % 100000).padStart(5, "0")).join(" ");
+  };
+
+  const hasSubtle = Boolean(globalThis.crypto?.subtle);
+  document.getElementById("crypto-mode-pill").textContent = hasSubtle
+    ? "Web Crypto AES-256-GCM Live"
+    : "Offline file:// · Pure-JS SHA-256/HMAC";
+
+  const updateCrypto = async () => {
+    const chat = document.getElementById("cr-chat").value.trim();
+    const sender = document.getElementById("cr-sender").value.trim();
+    const txt = document.getElementById("cr-text").value;
+    const pa = document.getElementById("cr-pa").value.trim();
+    const pb = document.getElementById("cr-pb").value.trim();
+    const fid = document.getElementById("cr-fid").value.trim();
+    const sec = document.getElementById("cr-sec").value;
+    const aad = `${chat}|${sender}`;
+    document.getElementById("cr-aad").textContent = aad;
+    document.getElementById("cr-safety").textContent = computeSafety(pa, pb);
+    const sig = toB64Url(hmacSha256(sec, `file:${fid}`)).slice(0, 32);
+    document.getElementById("cr-sig").textContent = `/api/message/file/${fid}?sig=${sig}`;
+
+    if (hasSubtle) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const rawKey = crypto.getRandomValues(new Uint8Array(32));
+      const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
+      const data = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv, additionalData: enc.encode(aad) },
+        key,
+        enc.encode(JSON.stringify({ text: txt }))
+      );
+      const out = new Uint8Array(12 + data.byteLength);
+      out.set(iv); out.set(new Uint8Array(data), 12);
+      document.getElementById("cr-envelope").textContent = `e2e1.${toB64Url(out)}`;
+    } else {
+      const previewBytes = new Uint8Array(12 + enc.encode(JSON.stringify({ text: txt })).length + 16);
+      previewBytes.set(sha256Bytes(enc.encode(aad + txt)).slice(0, 12), 0);
+      previewBytes.set(enc.encode(JSON.stringify({ text: txt })), 12);
+      previewBytes.set(sha256Bytes(enc.encode(txt)).slice(0, 16), previewBytes.length - 16);
+      document.getElementById("cr-envelope").textContent = `e2e1.${toB64Url(previewBytes)}  (preview — open over localhost/HTTPS for real Web Crypto AES-256-GCM)`;
+    }
+  };
+  document.getElementById("cr-seal-btn").onclick = updateCrypto;
+  ["cr-chat", "cr-sender", "cr-text", "cr-pa", "cr-pb", "cr-fid", "cr-sec"].forEach((id) =>
+    document.getElementById(id).addEventListener("input", updateCrypto)
+  );
+  updateCrypto();
+})();
+</script>
+</body>
+</html>

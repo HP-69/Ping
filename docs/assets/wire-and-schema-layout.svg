@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-labelledby="layTitle layDesc">
+  <title id="layTitle">Ping Technical Data &amp; Protocol Layouts</title>
+  <desc id="layDesc">Exact byte and field layouts for e2e1 encrypted message envelopes, HMAC-signed GridFS media URLs, key derivation, and per-recipient receipt state transitions.</desc>
+  <defs>
+    <linearGradient id="lbg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#121020"/>
+    </linearGradient>
+    <marker id="arrW" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6fd0f7"/>
+    </marker>
+    <style>
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .pulseBox { animation: pbox 3s ease-in-out infinite; }
+      @keyframes pbox {
+        0%, 100% { opacity: 0.85; }
+        50% { opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <rect width="1200" height="620" rx="18" fill="url(#lbg)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="618.5" rx="17.25" fill="none" stroke="#2c2845" stroke-width="1.5"/>
+
+  <text x="42" y="42" class="sans" font-size="22" font-weight="800" fill="#ecebf5">Wire, Cryptography &amp; Receipt Layout</text>
+  <text x="42" y="64" class="mono" font-size="11.5" fill="#9f9bb8">Exact formats from client/src/lib/crypto.js, server/utils/sealed.js, server/services/media.js, and server/models/Message.js</text>
+
+  <!-- SECTION 1: E2E1 ENVELOPE -->
+  <g transform="translate(42, 88)">
+    <text x="0" y="14" class="mono" font-size="11" font-weight="700" fill="#a08cff" letter-spacing="0.8">1 · E2E1 ENCRYPTED MESSAGE ENVELOPE  (max plain: 65,536 chars · max sealed: 262,144 chars)</text>
+
+    <g transform="translate(0, 26)">
+      <!-- Prefix -->
+      <rect width="118" height="68" rx="8" fill="#231c42" stroke="#8570ef" stroke-width="1.5"/>
+      <text x="59" y="25" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#c4b8ff">"e2e1."</text>
+      <text x="59" y="44" text-anchor="middle" class="mono" font-size="10" fill="#9f9bb8">5 ASCII bytes</text>
+      <text x="59" y="59" text-anchor="middle" class="mono" font-size="9.5" fill="#a08cff">version prefix</text>
+
+      <!-- base64url wrapper bracket -->
+      <rect x="130" y="0" width="676" height="68" rx="8" fill="#171628" stroke="#474178" stroke-width="1.3"/>
+      <text x="468" y="14" text-anchor="middle" class="mono" font-size="9.5" fill="#8e89aa">base64url (no padding: + → -, / → _, strip =)</text>
+
+      <!-- IV -->
+      <rect x="142" y="20" width="150" height="40" rx="6" fill="#152636" stroke="#3f94bf"/>
+      <text x="217" y="38" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#6fd0f7">IV · 12 bytes</text>
+      <text x="217" y="52" text-anchor="middle" class="mono" font-size="9" fill="#9bcfe6">crypto.getRandomValues</text>
+
+      <!-- Ciphertext -->
+      <rect x="302" y="20" width="330" height="40" rx="6" fill="#1e2438" stroke="#6474c9"/>
+      <text x="467" y="38" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#ecebf5">AES-256-GCM(UTF-8 JSON)</text>
+      <text x="467" y="52" text-anchor="middle" class="mono" font-size="9" fill="#b4b0cc">{"text": "...", "file"?: {name, mime, size, key, iv, ...}}</text>
+
+      <!-- Auth Tag -->
+      <rect x="642" y="20" width="152" height="40" rx="6" fill="#14291d" stroke="#3fb950"/>
+      <text x="718" y="38" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#3fb950">GCM Tag · 16 B</text>
+      <text x="718" y="52" text-anchor="middle" class="mono" font-size="9" fill="#8fd6a5">128-bit integrity tag</text>
+
+      <!-- AAD box -->
+      <rect x="818" y="0" width="298" height="68" rx="8" fill="#241c14" stroke="#9c5a20" stroke-width="1.5"/>
+      <text x="967" y="23" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#f28c2e">AAD (additionalData)</text>
+      <text x="967" y="42" text-anchor="middle" class="mono" font-size="12" fill="#fce1c5">"${chatId}|${sender}"</text>
+      <text x="967" y="58" text-anchor="middle" class="mono" font-size="9.5" fill="#d4a373">binds ciphertext to chat &amp; sender</text>
+    </g>
+
+    <!-- Key derivation strip -->
+    <g transform="translate(0, 108)">
+      <rect width="548" height="92" rx="10" fill="#161526" stroke="#3a3363"/>
+      <text x="16" y="22" class="mono" font-size="10.5" font-weight="700" fill="#c4b8ff">ENCRYPTED ROOM KEY DERIVATION</text>
+      <text x="16" y="41" class="mono" font-size="10" fill="#c9d1d9">URL #fragment: 32 random bytes → 43-char base64url (never sent)</text>
+      <text x="16" y="59" class="mono" font-size="10" fill="#6fd0f7">HKDF-SHA256(salt=0x00×32, info="ping room messages") → AES-256</text>
+      <text x="16" y="77" class="mono" font-size="10" fill="#3fb950">HKDF-SHA256(salt=0x00×32, info="ping room access")   → SHA-256 hex</text>
+
+      <rect x="568" y="0" width="548" height="92" rx="10" fill="#161526" stroke="#3a3363"/>
+      <text x="584" y="22" class="mono" font-size="10.5" font-weight="700" fill="#6fd0f7">1:1 DIRECT MESSAGE KEY DERIVATION (ECDH P-256)</text>
+      <text x="584" y="41" class="mono" font-size="10" fill="#c9d1d9">Identity: 87-char base64url uncompressed point (set-once, TOFU pin)</text>
+      <text x="584" y="59" class="mono" font-size="10" fill="#a08cff">shared = ECDH(myPriv, peerPub) → 256 bits</text>
+      <text x="584" y="77" class="mono" font-size="10" fill="#f28c2e">safetyCode = SHA-256([a,b].sort().join(".")) → 6×5 digits (30d)</text>
+    </g>
+  </g>
+
+  <!-- SECTION 2: SIGNED MEDIA & ENCRYPTED FILE -->
+  <g transform="translate(42, 316)">
+    <text x="0" y="14" class="mono" font-size="11" font-weight="700" fill="#6fd0f7" letter-spacing="0.8">2 · SIGNED GRIDFS MEDIA URL &amp; STREAMING CONTRACT  (server/services/media.js · messageController.js)</text>
+
+    <g transform="translate(0, 26)">
+      <rect width="278" height="62" rx="8" fill="#16212e" stroke="#346185"/>
+      <text x="139" y="24" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#dce4f0">/api/message/file/</text>
+      <text x="139" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#8b949e">exempt from 1200/min limiter</text>
+
+      <rect x="288" y="0" width="210" height="62" rx="8" fill="#1d2236" stroke="#5368a6"/>
+      <text x="393" y="24" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#c4b8ff">:id (24 hex)</text>
+      <text x="393" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#9f9bb8">GridFS ObjectId (uploads)</text>
+
+      <rect x="508" y="0" width="332" height="62" rx="8" fill="#14291d" stroke="#2d7a47"/>
+      <text x="674" y="24" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#3fb950">?sig=HMAC-SHA256("file:${id}")</text>
+      <text x="674" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#8fd6a5">32-char base64url · timingSafeEqual</text>
+
+      <rect x="850" y="0" width="266" height="62" rx="8" fill="#211a26" stroke="#7d4a6e"/>
+      <text x="983" y="24" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#f77f8e">206 Partial · 416 Range</text>
+      <text x="983" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#d9a5b3">no-transform · sandbox CSP</text>
+    </g>
+
+    <g transform="translate(0, 100)">
+      <rect width="1116" height="36" rx="8" fill="#171624" stroke="#2e2a4a"/>
+      <text x="16" y="22" class="mono" font-size="10.2" fill="#c9d1d9">
+        <tspan fill="#f28c2e" font-weight="700">Inline allow-list:</tspan> image/(jpeg|png|gif|webp|avif|bmp) · video/* · audio/* · application/pdf  —  everything else forces <tspan fill="#f77f8e">attachment + octet-stream</tspan> (blocks SVG/HTML XSS)
+      </text>
+    </g>
+  </g>
+
+  <!-- SECTION 3: RECEIPT STATE MACHINE -->
+  <g transform="translate(42, 476)">
+    <text x="0" y="14" class="mono" font-size="11" font-weight="700" fill="#3fb950" letter-spacing="0.8">3 · MESSAGE LIFECYCLE, IDEMPOTENCY &amp; RECEIPT STATE MACHINE  (Message.js · Ticks.jsx)</text>
+
+    <g transform="translate(0, 28)">
+      <!-- Pending -->
+      <rect width="174" height="72" rx="10" fill="#1e1c30" stroke="#726c99"/>
+      <text x="87" y="26" text-anchor="middle" class="sans" font-size="13" font-weight="700" fill="#ecebf5">pending (clock)</text>
+      <text x="87" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#b4b0cc">in IndexedDB outbox</text>
+      <text x="87" y="59" text-anchor="middle" class="mono" font-size="9.5" fill="#a08cff">UUID clientId</text>
+
+      <line x1="174" y1="36" x2="226" y2="36" stroke="#6fd0f7" stroke-width="2" marker-end="url(#arrW)"/>
+      <text x="200" y="28" text-anchor="middle" class="mono" font-size="8.5" fill="#6fd0f7">POST</text>
+
+      <!-- Sent -->
+      <rect x="228" width="186" height="72" rx="10" fill="#1c2233" stroke="#5672a8"/>
+      <text x="321" y="26" text-anchor="middle" class="sans" font-size="13" font-weight="700" fill="#ecebf5">sent (○)</text>
+      <text x="321" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#b4b0cc">undeliveredTo.length &gt; 0</text>
+      <text x="321" y="59" text-anchor="middle" class="mono" font-size="9.5" fill="#6fd0f7">unique chat_client_id</text>
+
+      <line x1="414" y1="36" x2="466" y2="36" stroke="#6fd0f7" stroke-width="2" marker-end="url(#arrW)"/>
+      <text x="440" y="28" text-anchor="middle" class="mono" font-size="8.5" fill="#6fd0f7">ack</text>
+
+      <!-- Delivered -->
+      <rect x="468" width="194" height="72" rx="10" fill="#17242e" stroke="#3f8cb5"/>
+      <text x="565" y="26" text-anchor="middle" class="sans" font-size="13" font-weight="700" fill="#ecebf5">delivered (✓ circle)</text>
+      <text x="565" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#b4b0cc">undeliveredTo == []</text>
+      <text x="565" y="59" text-anchor="middle" class="mono" font-size="9.5" fill="#6fd0f7">deliveredAt[uid] = now</text>
+
+      <line x1="662" y1="36" x2="714" y2="36" stroke="#6fd0f7" stroke-width="2" marker-end="url(#arrW)"/>
+      <text x="688" y="28" text-anchor="middle" class="mono" font-size="8.5" fill="#6fd0f7">read</text>
+
+      <!-- Read -->
+      <rect x="716" width="198" height="72" rx="10" fill="#142934" stroke="#6fd0f7" stroke-width="1.6" class="pulseBox"/>
+      <text x="815" y="26" text-anchor="middle" class="sans" font-size="13" font-weight="700" fill="#6fd0f7">read (blue ✓ circle)</text>
+      <text x="815" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#c4eafa">∀r ∈ recipients: readAt[r]</text>
+      <text x="815" y="59" text-anchor="middle" class="mono" font-size="9.5" fill="#a5e6ff">unreadBy pulled</text>
+
+      <!-- Failed / Blocked branch -->
+      <rect x="934" width="182" height="72" rx="10" fill="#2a161c" stroke="#c94b61"/>
+      <text x="1025" y="26" text-anchor="middle" class="sans" font-size="13" font-weight="700" fill="#f77f8e">failed (!)</text>
+      <text x="1025" y="44" text-anchor="middle" class="mono" font-size="9.5" fill="#ebb5be">4xx non-401/408/429</text>
+      <text x="1025" y="59" text-anchor="middle" class="mono" font-size="9.5" fill="#f77f8e">manual retry / cancel</text>
+    </g>
+  </g>
+</svg>
