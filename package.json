@@ -9,6 +9,7 @@
     "dev:client": "pnpm --filter ping-client dev",
     "build": "pnpm --filter ping-client build",
     "start": "pnpm --filter ping-server start",
+    "lint": "pnpm --filter ping-server lint && pnpm --filter ping-client lint",
     "test": "pnpm --filter ping-server test"
   },
   "keywords": [],

@@ -1,0 +1,71 @@
+// Ping — Core End-to-End Workflows (Eraser.io Sequence Diagram DSL)
+// Paste directly into https://app.eraser.io -> New Diagram -> Sequence Diagram
+
+title Ping — Encrypted Send, Offline Sync, Signed Media & WebRTC Call Flows
+
+Sender [icon: monitor, color: purple]
+Vault [icon: lock, color: violet]
+API [icon: server, color: indigo]
+DB [icon: database, color: green]
+Hub [icon: radio, color: cyan]
+Recipient [icon: monitor, color: blue]
+
+// Flow 1: Idempotent E2E Encrypted Message Send & Receipt Lifecycle
+Sender > Vault: send(chatId, text) -> queue in IndexedDB outbox with UUID clientId
+Vault > Vault: derive AES-256-GCM key + 12B IV + AAD "${chatId}|${sender}"
+Vault > API: POST /api/message/:chatId { content: "e2e1....", clientId }
+API > DB: Message.create (unique partial index chat_client_id)
+alt Duplicate retry (MongoDB 11000)
+  DB --> API: return existing message (HTTP 200, created: false)
+else Fresh message
+  DB --> API: stored message (HTTP 201, status: "sent")
+  API > DB: update Chat.lastMessage (only if lastMessageAt <= createdAt)
+  API > Hub: pushMessage("message:new", participants minus deletedFor)
+  Hub > Recipient: socket "message:new" (encrypted envelope)
+  Recipient > Recipient: decrypt in inOrder queue
+  Recipient > Hub: socket "delivered" { chatId }
+  Hub > DB: pull undeliveredTo, set deliveredAt[uid]
+  Hub > Sender: socket "receipt" { kind: "delivered" }
+  Recipient > Hub: socket "read" { chatId } (when visible + focused)
+  Hub > DB: pull unreadBy, set readAt[uid] (unless DM readReceipts=false)
+  Hub > Sender: socket "receipt" { kind: "read" }
+end
+
+// Flow 2: Reconnect Catch-Up Sync
+Recipient > API: GET /api/message/sync?since=(lastSync - 60000ms)
+API > DB: query updatedAt >= since (limit 2001)
+alt changed.length > 2000
+  API --> Recipient: { reset: true, chats } (client drops cache)
+else Normal catch-up
+  API --> Recipient: { serverTime, reset: false, chats, messages, removed }
+  Recipient > Recipient: merge() without gaps + flushAll() outbox
+end
+
+// Flow 3: Signed GridFS Media Upload & Range Streaming
+Sender > Vault: sealFile(blob) -> random 32B key + 12B IV
+Vault > API: POST /api/message/:chatId/file (XHR progress, streamed to GridFS)
+API > DB: store ciphertext bytes in uploads bucket
+API --> Sender: message with /api/message/file/:id?sig=<32-char HMAC>
+Recipient > API: GET /api/message/file/:id?sig=... (Range: bytes=start-end)
+API > API: timingSafeEqual(sig, HMAC-SHA256("file:" + id))
+API --> Recipient: HTTP 206 Partial Content (sandbox CSP, no-transform)
+
+// Flow 4: WebRTC One-to-One Call Signalling
+Sender > Hub: call:start { chatId, kind }
+Hub > Hub: assign UUID, check busy/blocked, start 45s ring timer
+Hub > Recipient: call:incoming { callId, chatId, from, kind }
+Recipient > Hub: call:accept { callId }
+Hub > Sender: call:accepted { callId }
+Sender <> Recipient: call:signal (SDP offer/answer & ICE candidates relayed)
+Sender <> Recipient: Direct DTLS/SRTP audio/video stream (STUN/TURN)
+Recipient > Hub: call:end { callId }
+Hub > DB: createMessage({ type: "call", outcome, duration })
+Hub > Sender: call:ended { callId, outcome }
+
+// Flow 5: Background Sweeper & Graceful Shutdown
+loop Every 30s (non-overlapping guard)
+  API > DB: delete expired Status & Message docs (batch 500)
+  API > DB: releaseFile() if unreferenced by messages & statuses
+  API > DB: removeExpiredGuests() (offline past JWT_EXPIRES_IN) & empty rooms (>1h)
+  API > Hub: emit "message:removed" to affected participants
+end

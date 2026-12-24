@@ -1,0 +1,126 @@
+// Ping — Layered System Architecture (Eraser.io Architecture Diagram DSL)
+// Paste directly into https://app.eraser.io -> New Diagram -> Architecture Diagram
+
+title Ping — Full-Stack Real-Time Encrypted Messenger Architecture
+direction down
+
+Browser Client [color: purple, icon: monitor] {
+  UI Components [color: purple, icon: layout] {
+    JoinScreen [label: "JoinScreen & RoomList"]
+    ChatWindow [label: "ChatWindow, Composer & VoiceRecorder"]
+    Panels [label: "Chats, Info, Search, Starred & Settings"]
+    StatusOverlay [label: "StatusPanel & StatusViewer"]
+    CallOverlay [label: "CallOverlay (WebRTC UI)"]
+    Pingy [label: "Pingy Mascot (15 help topics)"]
+  }
+
+  Client Core [color: violet, icon: cpu] {
+    Store [label: "state/store.js (useSyncExternalStore)"]
+    Engine [label: "state/engine.js (inOrder Queue + Outbox)"]
+    CallsClient [label: "state/call.js (RTCPeerConnection)"]
+    KeysVault [label: "state/keys.js (TOFU Pins + Secret Vault)"]
+    CryptoLib [label: "lib/crypto.js (AES-256-GCM / ECDH / HKDF)"]
+    FilesLib [label: "lib/files.js (Decrypt & Blob URL Cache)"]
+    ApiClient [label: "lib/api.js (fetch + XHR Upload Progress)"]
+  }
+
+  Local Storage [color: blue, icon: hard-drive] {
+    IndexedDB [label: "IndexedDB (localforage: 50 msgs/chat + outbox)"]
+    LocalStore [label: "localStorage (JWT token, keys, prefs)"]
+  }
+}
+
+Security & Edge Boundary [color: blue, icon: shield] {
+  HelmetCORS [label: "Helmet CSP + CORS + gzip Compression"]
+  RateLimiter [label: "Rate Limit: 1200/min API · 60/15m Auth"]
+  AuthMW [label: "middleware/auth.js (Bearer JWT)"]
+  UploadMW [label: "middleware/upload.js (Multer -> GridFS Stream)"]
+  StaticSPA [label: "client/dist Static + SPA Fallback"]
+}
+
+Ping Node Server [color: indigo, icon: server] {
+  HTTP Routes [color: indigo, icon: route] {
+    AuthRoute [label: "/api/auth (join)"]
+    RoomRoute [label: "/api/rooms (public list)"]
+    ChatRoute [label: "/api/chats (13 endpoints)"]
+    MessageRoute [label: "/api/message (15 endpoints + signed /file/:id)"]
+    StatusRoute [label: "/api/status (5 endpoints)"]
+    UserRoute [label: "/api/users (9 endpoints)"]
+  }
+
+  Domain Services [color: green, icon: layers] {
+    MessagesSvc [label: "services/messages.js (createMessage, receipts)"]
+    ChatsSvc [label: "services/chats.js (visibleFilter, unread)"]
+    RoomsSvc [label: "services/rooms.js (NFKC key, accessHash)"]
+    MembersSvc [label: "services/members.js (admin heir, expiry)"]
+    UsersSvc [label: "services/users.js (presence, privacy)"]
+    MediaSvc [label: "services/media.js (HMAC-SHA256, releaseFile)"]
+    SweeperSvc [label: "services/sweeper.js (30s interval cleanup)"]
+  }
+
+  Realtime Gateway [color: cyan, icon: radio] {
+    Gateway [label: "realtime/gateway.js (Socket.IO, 3s grace)"]
+    Hub [label: "realtime/hub.js (In-Memory Map<userId, Set>)"]
+    CallsSvc [label: "realtime/calls.js (45s ring, SDP relay)"]
+  }
+}
+
+Data & Persistence [color: green, icon: database] {
+  MongoUsers [label: "users (unique googleId, email, userName)"]
+  MongoChats [label: "chats (directKey, roomKey, state Map)"]
+  MongoMessages [label: "messages (unique chat_client_id, receipts)"]
+  MongoStatuses [label: "statuses (24h expiresAt, viewers)"]
+  GridFS [label: "GridFS uploads (uploads.files + uploads.chunks)"]
+}
+
+External Network [color: orange, icon: globe] {
+  STUN [label: "STUN: stun.l.google.com:19302"]
+  TURN [label: "Optional TURN Relay (TURN_URL)"]
+  PeerBrowser [label: "Peer Browser (Direct DTLS/SRTP Media)"]
+}
+
+// Client internal wiring
+UI Components > Store: subscribe / render
+UI Components > Engine: user actions
+Engine > CryptoLib: seal / unseal (e2e1.)
+Engine > KeysVault: room secret / ECDH pairKey
+Engine > IndexedDB: cache + durable outbox
+KeysVault > LocalStore: persist identity + pins
+Engine > ApiClient: REST + XHR uploads
+FilesLib > CryptoLib: unsealFile()
+CallsClient > PeerBrowser: direct audio/video media
+CallsClient > STUN: ICE discovery
+CallsClient > TURN: strict NAT relay
+
+// Client <-> Edge
+ApiClient > HelmetCORS: HTTPS /api/*
+Engine <> Gateway: Socket.IO (WS + polling)
+CallsClient <> Gateway: call:start / accept / signal / end
+StaticSPA > UI Components: serve React bundle
+
+// Edge -> Server
+HelmetCORS > RateLimiter
+RateLimiter > AuthMW: Bearer JWT
+AuthMW > HTTP Routes
+MessageRoute > UploadMW: stream multipart
+UploadMW > GridFS: zero-RAM pipe
+
+// Server internal
+HTTP Routes > Domain Services
+MessagesSvc > Hub: message:new / update / receipt
+ChatsSvc > Hub: chat:upsert / read
+UsersSvc > Hub: user:update / me:update
+CallsSvc > MessagesSvc: log call outcome
+Gateway > Hub: track socket IDs
+SweeperSvc > MongoMessages: delete expired (batch 500)
+SweeperSvc > MongoStatuses: delete expired (batch 500)
+SweeperSvc > MediaSvc: releaseFile()
+
+// Services -> MongoDB
+MessagesSvc > MongoMessages
+ChatsSvc > MongoChats
+RoomsSvc > MongoChats
+MembersSvc > MongoUsers
+UsersSvc > MongoUsers
+StatusRoute > MongoStatuses
+MediaSvc > GridFS: signed 206 streaming / delete

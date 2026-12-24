@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { dayLabel } from "@/lib/format";
-import { ensureMessage, loadOlder } from "@/state/engine";
+import { ensureMessage, loadMessages, loadOlder } from "@/state/engine";
 import { attempt, setState, toast, useMe, useStore } from "@/state/store";
 import MessageBubble from "./MessageBubble";
 
@@ -16,6 +16,7 @@ const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateStrin
 export default function MessageList({ chat, firstUnreadCount, actions }) {
   const me = useMe();
   const entry = useStore((s) => s.messages[chat._id]);
+  const failed = useStore((s) => Boolean(s.loadFailed[chat._id])) && !entry;
   const outbox = useStore((s) => s.outbox);
   const jumpTo = useStore((s) => s.jumpTo);
   const [away, setAway] = useState(false);
@@ -129,7 +130,13 @@ export default function MessageList({ chat, firstUnreadCount, actions }) {
     <div className="relative flex-1 min-h-0">
       <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto scroll-slim" style={{ overflowAnchor: "none" }}>
         <div ref={content} className="min-h-full flex flex-col justify-end py-3" role="log" aria-label="Messages">
-          {(loading || !entry) && <Loader2 className="w-6 h-6 mx-auto my-3 animate-spin text-dim" aria-label="Loading messages" />}
+          {(loading || (!entry && !failed)) && <Loader2 className="w-6 h-6 mx-auto my-3 animate-spin text-dim" aria-label="Loading messages" />}
+          {failed && (
+            <div role="alert" className="self-center my-auto px-4 py-3 text-center text-sm text-dim">
+              <p className="mb-2">Couldn&apos;t load messages.</p>
+              <button type="button" onClick={() => loadMessages(chat._id)} className="text-brand font-medium">Try again</button>
+            </div>
+          )}
           {entry && !items.length && (
             <p className="self-center my-auto px-4 py-2 rounded-full bg-raised text-dim text-sm shadow-sm">No messages yet. Say hello!</p>
           )}

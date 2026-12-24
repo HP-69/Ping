@@ -606,13 +606,22 @@ const fetchPage = async (chatId, query) => {
   }
 };
 
+const setLoadFailed = (chatId, failed) =>
+  setState((s) => {
+    if (Boolean(s.loadFailed[chatId]) === failed) return null;
+    const { [chatId]: _old, ...rest } = s.loadFailed;
+    return { loadFailed: failed ? { ...rest, [chatId]: true } : rest };
+  });
+
 export const loadMessages = async (chatId) => {
   if (getState().messages[chatId]) return;
+  const current = session;
+  setLoadFailed(chatId, false);
   try {
     await fetchPage(chatId, `limit=${PAGE}`);
-  } catch (err) {
-    if (err.status) toast(err.message, "error");
-    // Offline: the sync after reconnecting loads the open chat
+  } catch {
+    // The chat offers to try again, and the sync after reconnecting does so by itself
+    if (current === session) setLoadFailed(chatId, true);
   }
 };
 

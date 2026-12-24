@@ -201,9 +201,14 @@ export const sendMessage = async (req, res) => {
 
 // Runs before the upload, so nobody can store files for a chat they are not in
 export const canUpload = async (req, res, next) => {
-  req.chat = await requireChat(req.params.chatId, req.userId);
-  requireSender(req.chat, req.userId);
+  requireSender(await requireChat(req.params.chatId, req.userId), req.userId);
   next();
+};
+
+// Encrypted files arrive as opaque bytes, so their type cannot be checked
+const requireMatchingMime = (type, mime, content) => {
+  if (type === "document" || isSealed(content)) return;
+  if (!mime.startsWith(`${type}/`)) throw new HttpError(400, `This file is not ${type === "video" ? "a" : "an"} ${type}`);
 };
 
 const number = (value, max) => {
@@ -228,13 +233,17 @@ export const sendFileMessage = async (req, res) => {
   try {
     if (!MEDIA_TYPES.includes(body.type)) throw new HttpError(400, "Invalid file type");
     const content = messageText(body.content, "Caption");
-    requireSealed(req.chat, content);
-    const { message, created } = await createMessage(req.chat, req.userId, {
+    requireMatchingMime(body.type, file.mimetype, content);
+    // A large upload takes minutes: people may have joined, left or been removed since
+    const chat = await requireChat(req.params.chatId, req.userId);
+    requireSender(chat, req.userId);
+    requireSealed(chat, content);
+    const { message, created } = await createMessage(chat, req.userId, {
       type: body.type,
       content,
       clientId: cleanClientId(body.clientId),
       forwarded: body.forwarded === "true",
-      replyTo: await quoted(req.chat, body.replyTo, req.userId),
+      replyTo: await quoted(chat, body.replyTo, req.userId),
       file: {
         // Sent as a field because multipart filenames lose non-ASCII characters
         name: text(body.name, 255, "File name") || file.originalname,

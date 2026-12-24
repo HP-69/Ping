@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { listTime, preview } from "@/lib/format";
 import { fetchMessages, selectChat } from "@/state/engine";
-import { attempt, chatTitle, nameOf, useMe, useStore } from "@/state/store";
+import { chatTitle, nameOf, useMe, useStore } from "@/state/store";
 import PanelHeader, { Row } from "./PanelHeader";
 
 export default function StarredPanel() {
@@ -9,9 +10,22 @@ export default function StarredPanel() {
   const users = useStore((s) => s.users);
   const me = useMe();
   const [list, setList] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
-    attempt(fetchMessages("/message/starred")).then((found) => setList(found || []));
-  }, []);
+    let cancelled = false;
+    fetchMessages("/message/starred").then(
+      (found) => !cancelled && setList(found),
+      () => !cancelled && setFailed(true)
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [tries]);
+  const retry = () => {
+    setFailed(false);
+    setTries(tries + 1);
+  };
   return (
     <>
       <PanelHeader title="Starred messages" />
@@ -25,6 +39,13 @@ export default function StarredPanel() {
             onClick={() => selectChat(m.chatId, m._id)}
           />
         ))}
+        {!list && !failed && <Loader2 className="w-6 h-6 mx-auto my-8 animate-spin text-dim" aria-label="Loading starred messages" />}
+        {failed && (
+          <div role="alert" className="px-8 py-12 text-sm text-dim text-center">
+            <p className="mb-2">Couldn&apos;t load starred messages.</p>
+            <button type="button" onClick={retry} className="text-brand font-medium">Try again</button>
+          </div>
+        )}
         {list?.length === 0 && <p className="px-8 py-12 text-sm text-dim text-center">Star a message to find it here later.</p>}
       </div>
     </>

@@ -5,6 +5,7 @@ const initial = () => ({
   users: {},
   chats: {},
   messages: {}, // chatId -> { list (oldest first, no gaps), hasMore }
+  loadFailed: {}, // chatId -> true when its messages could not be fetched
   outbox: [], // messages the server has not confirmed yet, oldest first
   progress: {}, // clientId -> 0..1
   typing: {}, // chatId -> { userId: "typing" | "recording" }
